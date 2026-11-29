@@ -30,6 +30,7 @@ struct EdgeCutout: Equatable, Sendable {
     var displayID: String
     var rect: CGRect
     var bottomRadius: CGFloat
+    var shoulder: CGFloat = 0
 }
 
 struct DisplayEdgeGeometry: Equatable {
@@ -91,7 +92,7 @@ struct DisplayEdgeGeometry: Equatable {
         return DisplayEdgeContour(size: viewSize, camera: rect, isPill: pill && island == nil,
                                   topRadius: top * scale, bottomRadius: bottom * scale,
                                   cameraRadius: cameraRadius,
-                                  scale: scale)
+                                  scale: scale, cameraShoulder: (island?.shoulder ?? 0) * scale)
     }
 
     private static func bounded(_ value: Double?, fallback: Double, upper: Double) -> Double {
@@ -107,6 +108,7 @@ struct DisplayEdgeContour: Equatable {
     var bottomRadius: CGFloat
     var cameraRadius: CGFloat
     var scale: CGFloat
+    var cameraShoulder: CGFloat = 0
 }
 
 /// Resolves the screen belonging to this scene's actual window, including secondary displays.

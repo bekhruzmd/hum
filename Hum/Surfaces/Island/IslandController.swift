@@ -33,8 +33,10 @@ final class IslandController {
     /// How far a two-finger scroll must travel to open/close or change page, in points.
     static let scrollThreshold: CGFloat = 26
     static let pageSwipeThreshold: CGFloat = 50
+    private var hintTask: Task<Void, Never>?
+    private var lastPeekHaptic = Date.distantPast
     /// Grace period before closing when the pointer leaves, so brief exits don't snap it shut.
-    static let closeDelay: Duration = .milliseconds(240)
+    static let closeDelay: Duration = .milliseconds(200)
 
     init(environment: AppEnvironment) {
         self.environment = environment
@@ -84,8 +86,9 @@ final class IslandController {
         )
         geometry.classic = environment.settings.islandClassicPill
         model.geometry = geometry
+        model.displayID = DisplayEdgeGeometry.read(screen).id
         shownCutout = IslandOutlineStore.cutout(for: geometry, on: screen)
-        if panel?.isVisible == true { environment.islandOutline.update(shownCutout) }
+        environment.islandOutline.update(shownCutout)
         model.isExpanded = false
         model.isHinting = false
         panel?.setFrame(geometry.panelFrame(maxContent: IslandSize.large.expanded), display: true)
@@ -123,7 +126,7 @@ final class IslandController {
             model.isExpanded = false
             model.isHinting = false
             panel?.orderOut(nil)
-            environment.islandOutline.update(nil)
+            environment.islandOutline.setVisible(false)
             return
         }
         let panel = self.panel ?? makePanel()
@@ -133,10 +136,11 @@ final class IslandController {
         }
         panel.setShowsOverFullScreenApps(showsOverFullScreen)
         if !panel.isVisible {
+            environment.islandOutline.setVisible(true)
             panel.orderFrontRegardless()
             startPointerTracking()
         }
-        environment.islandOutline.update(shownCutout)
+        environment.islandOutline.setVisible(true)
     }
 
     // MARK: Pointer tracking
@@ -213,13 +217,21 @@ final class IslandController {
         isHovering = hovering
         openTask?.cancel()
         closeTask?.cancel()
+        hintTask?.cancel()
         if hovering {
             peekTask?.cancel()
             guard !model.isExpanded else { return }
-            model.isHinting = true
+            // Needle's 50ms dwell before firing peek growth and haptic knock
+            hintTask = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(50))
+                guard let self, !Task.isCancelled, self.isHovering, !self.model.isExpanded else { return }
+                self.model.isHinting = true
+                if self.environment.settings.islandHaptics && Date().timeIntervalSince(self.lastPeekHaptic) > 0.6 {
+                    self.lastPeekHaptic = Date()
+                    NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+                }
+            }
             guard environment.settings.islandTrigger == .hover else { return }
-            // A short dwell keeps the island shut when the pointer only passes by on its way
-            // to the menu bar.
             let delay = environment.settings.islandHoverDelay
             openTask = Task { [weak self] in
                 if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
@@ -241,6 +253,7 @@ final class IslandController {
         guard model.geometry != nil, !model.isExpanded else { return }
         openTask?.cancel()
         closeTask?.cancel()
+        hintTask?.cancel()
         model.isHinting = false
         model.isExpanded = true
         if haptic && environment.settings.islandHaptics {

@@ -158,19 +158,47 @@ final class SurfaceMaterialTests: XCTestCase {
         XCTAssertNil(legacy.material)
     }
 
-    @MainActor func testSettingPersistsAndDefaultsToLiquidGlass() throws {
+    @MainActor func testSettingPersistsAndDefaultsToRefractive() throws {
         let suite = "hum.tests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = SettingsStore(defaults: defaults)
-        XCTAssertEqual(store.surfaceMaterial, .liquidGlass)
+        XCTAssertEqual(store.surfaceMaterial, .refractive)
+        // After the one-time switch, choosing Liquid Glass again sticks.
         store.surfaceMaterial = .liquidGlass
         XCTAssertEqual(SettingsStore(defaults: defaults).surfaceMaterial, .liquidGlass)
+    }
+
+    @MainActor func testSavedLiquidGlassMovesToRefractiveOnce() throws {
+        let suite = "hum.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("liquidGlass", forKey: "surfaceMaterial")
+        XCTAssertEqual(SettingsStore(defaults: defaults).surfaceMaterial, .refractive)
+    }
+
+    func testRefractiveIsLiquidGlassOverOtherApps() {
+        XCTAssertTrue(SurfaceMaterial.refractive.isGlass)
+        let resolved = SurfaceMaterial.refractive.resolved(reduceTransparency: false)
+        XCTAssertEqual(resolved, SurfaceMaterial.isLiquidGlassAvailable ? .liquidGlass : .frosted)
+        XCTAssertEqual(SurfaceMaterial.refractive.resolved(reduceTransparency: true), .solid)
     }
 }
 
 @MainActor
 final class GlassAppearanceTests: XCTestCase {
+    func testClearGlassRespectsZeroDarkeningAfterPersistence() throws {
+        var appearance = GlassAppearance.clearMedia
+        XCTAssertTrue(appearance.clear)
+        XCTAssertEqual(appearance.tintStrength, 0)
+        XCTAssertEqual(appearance.backdropOpacity, 0.08, accuracy: 0.0001)
+        appearance.darkening = 0
+        let restored = try JSONDecoder().decode(GlassAppearance.self, from: JSONEncoder().encode(appearance))
+        XCTAssertEqual(restored.backdropOpacity, 0, "Clear glass must not silently reapply a 30% black layer")
+        appearance.darkening = .nan
+        XCTAssertEqual(appearance.backdropOpacity, 0)
+    }
+
     func testPlayerClearancePersistsAndTravelsInSaverFeed() throws {
         let suite = "HumTests.clearance.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!

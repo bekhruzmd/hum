@@ -34,13 +34,24 @@ private struct SurfaceMaterialModifier<S: Shape>: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.ownsGlassBackdrop) private var ownsBackdrop
 
     @ViewBuilder
     func body(content: Content) -> some View {
+        if material == .refractive && ownsBackdrop && !reduceTransparency {
+            // The scene behind draws the refracting glass itself (StudioGlass.metal).
+            content.contentShape(shape)
+        } else {
+            styled(content)
+        }
+    }
+
+    @ViewBuilder
+    private func styled(_ content: Content) -> some View {
         switch material.resolved(reduceTransparency: reduceTransparency) {
-        case .liquidGlass:
+        case .liquidGlass, .refractive:
             if #available(macOS 26, *) {
-                let strength = min(1, max(0, appearance.tintStrength))
+                let strength = appearance.tintStrength.isFinite ? min(1, max(0, appearance.tintStrength)) : 0
                 let glass = (appearance.clear && contrast != .increased ? Glass.clear : Glass.regular)
                     .tint(strength > 0 ? appearance.tint.color.opacity(strength) : nil)
                 // Content keeps its color scheme; the glass itself renders in light appearance,
@@ -49,7 +60,15 @@ private struct SurfaceMaterialModifier<S: Shape>: ViewModifier {
                     .environment(\.colorScheme, colorScheme)
                     .glassEffect(glass.interactive(interactive && appearance.interactive), in: shape)
                     .environment(\.colorScheme, .light)
-                    .background(shape.fill(.black.opacity(appearance.backdropOpacity)))
+                    .background(shape.fill(.black.opacity(contrast == .increased
+                        ? max(0.5, appearance.backdropOpacity) : appearance.backdropOpacity)))
+                    .overlay {
+                        if contrast == .increased {
+                            shape.stroke(.white.opacity(0.65), lineWidth: 1)
+                                .allowsHitTesting(false)
+
+                        }
+                    }
                     .contentShape(shape)
             } else {
                 content.background(frosted)
@@ -88,5 +107,17 @@ struct SurfaceGlassGroup<Content: View>: View {
         } else {
             content
         }
+    }
+}
+
+private struct OwnsGlassBackdropKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True for surfaces drawn over a scene Hum renders itself, which can refract it.
+    var ownsGlassBackdrop: Bool {
+        get { self[OwnsGlassBackdropKey.self] }
+        set { self[OwnsGlassBackdropKey.self] = newValue }
     }
 }

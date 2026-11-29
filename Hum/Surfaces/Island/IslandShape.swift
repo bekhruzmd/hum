@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// Hum's island silhouette: flat top that flares outward into the menu bar with small concave
-/// shoulders, straight sides and generously rounded bottom corners.
+/// Hum's island silhouette: when anchored to the top edge (`fromTopEdge == true`), a flat top
+/// flaring into the menu bar with concave shoulders, straight sides, and continuous squircle
+/// bottom corners; when floating (`fromTopEdge == false`), a continuous capsule or rounded rectangle.
 struct IslandShape: Shape {
     var shoulder: CGFloat
     var bottomRadius: CGFloat
+    var fromTopEdge: Bool = true
 
     var animatableData: AnimatablePair<CGFloat, CGFloat> {
         get { AnimatablePair(shoulder, bottomRadius) }
@@ -15,31 +17,52 @@ struct IslandShape: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
-        let s = min(shoulder, rect.width / 4)
-        let r = min(bottomRadius, (rect.width - 2 * s) / 2, rect.height / 2)
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        // Left shoulder: concave curve from the top edge down into the side.
-        path.addQuadCurve(
-            to: CGPoint(x: rect.minX + s, y: rect.minY + s),
-            control: CGPoint(x: rect.minX + s, y: rect.minY)
+        guard fromTopEdge else {
+            let r = max(0, min(bottomRadius, rect.width * 0.5, rect.height * 0.5))
+            return RoundedRectangle(cornerRadius: r, style: .continuous).path(in: rect)
+        }
+
+        let s = min(max(0, shoulder), rect.width * 0.25, rect.height * 0.5)
+        let bodyRect = CGRect(
+            x: rect.minX + s,
+            y: rect.minY,
+            width: max(0, rect.width - 2 * s),
+            height: rect.height
         )
-        path.addLine(to: CGPoint(x: rect.minX + s, y: rect.maxY - r))
-        path.addQuadCurve(
-            to: CGPoint(x: rect.minX + s + r, y: rect.maxY),
-            control: CGPoint(x: rect.minX + s, y: rect.maxY)
+        let r = max(0, min(bottomRadius, bodyRect.width * 0.5, bodyRect.height))
+        let body = UnevenRoundedRectangle(
+            topLeadingRadius: 0,
+            bottomLeadingRadius: r,
+            bottomTrailingRadius: r,
+            topTrailingRadius: 0,
+            style: .continuous
+        ).path(in: bodyRect)
+
+        guard s > 0.5 else { return body }
+
+        var ears = Path()
+        // Left concave shoulder (1pt overlap into bodyRect prevents union seams)
+        ears.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        ears.addArc(
+            tangent1End: CGPoint(x: rect.minX + s, y: rect.minY),
+            tangent2End: CGPoint(x: rect.minX + s, y: rect.maxY),
+            radius: s
         )
-        path.addLine(to: CGPoint(x: rect.maxX - s - r, y: rect.maxY))
-        path.addQuadCurve(
-            to: CGPoint(x: rect.maxX - s, y: rect.maxY - r),
-            control: CGPoint(x: rect.maxX - s, y: rect.maxY)
+        ears.addLine(to: CGPoint(x: rect.minX + s + 1, y: rect.minY + s))
+        ears.addLine(to: CGPoint(x: rect.minX + s + 1, y: rect.minY))
+        ears.closeSubpath()
+
+        // Right concave shoulder
+        ears.move(to: CGPoint(x: rect.maxX, y: rect.minY))
+        ears.addArc(
+            tangent1End: CGPoint(x: rect.maxX - s, y: rect.minY),
+            tangent2End: CGPoint(x: rect.maxX - s, y: rect.maxY),
+            radius: s
         )
-        path.addLine(to: CGPoint(x: rect.maxX - s, y: rect.minY + s))
-        path.addQuadCurve(
-            to: CGPoint(x: rect.maxX, y: rect.minY),
-            control: CGPoint(x: rect.maxX - s, y: rect.minY)
-        )
-        path.closeSubpath()
-        return path
+        ears.addLine(to: CGPoint(x: rect.maxX - s - 1, y: rect.minY + s))
+        ears.addLine(to: CGPoint(x: rect.maxX - s - 1, y: rect.minY))
+        ears.closeSubpath()
+
+        return body.union(ears)
     }
 }

@@ -4,12 +4,12 @@ struct GlassSettingsControls: View {
     @Bindable var settings: SettingsStore
 
     var body: some View {
-        if settings.surfaceMaterial == .liquidGlass {
+        if settings.surfaceMaterial.isGlass {
             HStack {
                 Text("Presets")
                 Spacer()
                 Button("Apple default") { settings.glassAppearance = .default }
-                Button("Clear over artwork") { settings.glassAppearance = .clearMedia }
+                Button("Transparent") { settings.glassAppearance = .clearMedia }
             }
             Picker("Glass style", selection: $settings.glassAppearance.clear) {
                 Text("Regular").tag(false)
@@ -25,12 +25,12 @@ struct GlassSettingsControls: View {
             LabeledSlider(title: "Darkening", value: Binding(
                 get: { settings.glassAppearance.backdropOpacity },
                 set: { settings.glassAppearance.darkening = $0 }
-            ), range: (settings.glassAppearance.clear ? 0.3 : 0)...0.8, step: 0.05) { "\(Int($0 * 100))%" }
+            ), range: 0...0.8, step: 0.01) { "\(Int($0 * 100))%" }
             LabeledSlider(title: "Player corners", value: $settings.glassAppearance.cornerRadius, range: 12...38, step: 1) { "\(Int($0)) pt" }
             Toggle("Interactive glass", isOn: $settings.glassAppearance.interactive)
                 .help("Lets glass react to presses where the system supports it. On macOS, Liquid Glass mostly ignores this.")
             ZStack {
-                LinearGradient(colors: [.indigo, .pink, .orange], startPoint: .topLeading, endPoint: .bottomTrailing)
+                LinearGradient(colors: [.blue, .cyan, .green], startPoint: .topLeading, endPoint: .bottomTrailing)
                 HStack {
                     Image(systemName: "music.note")
                     Text("Liquid Glass").font(.headline)
@@ -46,7 +46,7 @@ struct GlassSettingsControls: View {
             }
             .frame(height: 110)
             .clipShape(RoundedRectangle(cornerRadius: 12))
-            Text("Apple default uses neutral Regular glass with no added tint or shading. Clear keeps at least 30% dimming beneath the glass for readable controls. Increase Contrast uses Regular; Reduce Transparency uses Solid.")
+            Text("Transparent uses native Clear glass with no tint and 8% darkening. Lower Darkening to 0% for maximum transparency; raise it if controls blend into your wallpaper. Apple default uses adaptive Regular glass. Increase Contrast uses Regular; Reduce Transparency uses Solid.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -63,7 +63,7 @@ struct GlassAppearanceSection: View {
             MaterialPicker(selection: $settings.surfaceMaterial)
             if expanded {
                 GlassSettingsControls(settings: settings)
-            } else if settings.surfaceMaterial == .liquidGlass {
+            } else if settings.surfaceMaterial.isGlass {
                 DisclosureGroup("Customize Liquid Glass") {
                     GlassSettingsControls(settings: settings)
                 }

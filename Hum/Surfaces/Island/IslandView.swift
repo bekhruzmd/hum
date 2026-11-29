@@ -46,6 +46,7 @@ enum IslandPage: String, CaseIterable, Identifiable {
 @MainActor
 final class IslandModel {
     var geometry: IslandGeometry?
+    var displayID = ""
     var isExpanded = false
     /// Pointer is resting on the closed island (waiting for the hover delay, or click mode).
     var isHinting = false
@@ -101,7 +102,14 @@ struct IslandView: View {
                     } else {
                         IslandClosedContent(environment: environment, model: model, state: state, geometry: geometry)
                             .frame(width: closedSize.width, height: closedSize.height)
-                            .transition(.opacity.animation(.easeOut(duration: 0.16).delay(0.1)))
+                            .transition(
+                                reduceMotion
+                                    ? .opacity.animation(.easeOut(duration: 0.12))
+                                    : .asymmetric(
+                                        insertion: .opacity.animation(.easeOut(duration: 0.16).delay(0.08)),
+                                        removal: .opacity.animation(.easeIn(duration: 0.08))
+                                    )
+                            )
                     }
                 }
                 .frame(width: size.width, height: size.height, alignment: .top)
@@ -115,57 +123,80 @@ struct IslandView: View {
             .modifier(IslandGlass(
                 enabled: environment.settings.surfaceMaterial.resolved(reduceTransparency: reduceTransparency) == .liquidGlass,
                 open: open,
-                shape: shape(open: open, geometry: geometry)
+                shape: shape(open: open, geometry: geometry),
+                appearance: environment.settings.glassAppearance
             ))
             .environment(\.colorScheme, .light)
+            .modifier(IslandOutlineReporter(size: size, shoulder: open ? 10 : IslandOutlineStore.closedShoulder,
+                radius: open ? openRadius(geometry: geometry) : IslandOutlineStore.closedBottomRadius, displayID: model.displayID,
+                screenWidth: geometry.screenFrame.width, attached: geometry.hasNotch,
+                store: environment.islandOutline))
             .contentShape(shape(open: open, geometry: geometry))
             .onTapGesture { if !open { interactions.tap() } }
             .simultaneousGesture(pullGesture(open: open))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .animation(reduceMotion ? .easeOut(duration: 0.15) : (open ? model.motion.open : model.motion.close), value: open)
-            .animation(.spring(response: 0.25, dampingFraction: 1), value: model.isHinting)
+            .animation(reduceMotion ? nil : IslandMotion.peek, value: model.isHinting)
         }
     }
 
     // MARK: Closed size
 
-    /// Ears beside the notch only when there's something to show in them; a notice widens them.
+    /// Ears beside the notch only when there's something to show in them; hover peek or notice widens/grows them.
     private func closedSize(geometry: IslandGeometry, state: PlaybackState?) -> CGSize {
         let base = geometry.collapsedSize
-        guard geometry.hasNotch else { return base }
+        let hinting = model.isHinting && !reduceMotion
+        let peekHeight = hinting ? 5.0 : 0.0
+        guard geometry.hasNotch else {
+            return CGSize(width: base.width + (hinting ? 6 : 0), height: base.height + peekHeight)
+        }
         if model.notice != nil { return CGSize(width: geometry.notchWidth + 2 * 118, height: base.height) }
-        if state != nil || IslandGlance.hasContent(environment) { return base }
-        return CGSize(width: geometry.notchWidth, height: base.height)
+        if state != nil || IslandGlance.hasContent(environment) {
+            return CGSize(width: base.width + (hinting ? 8 : 0), height: base.height + peekHeight)
+        }
+        return CGSize(width: geometry.notchWidth + (hinting ? 6 : 0), height: base.height + peekHeight)
     }
 
     // MARK: Material
 
+    private func openRadius(geometry: IslandGeometry) -> CGFloat {
+        guard geometry.hasNotch else { return 26 }
+        switch model.size {
+        case .compact: return 28
+        case .regular: return 32
+        case .large: return 34
+        }
+    }
+
     private func shape(open: Bool, geometry: IslandGeometry) -> AnyShape {
         if geometry.hasNotch {
-            return AnyShape(IslandShape(shoulder: open ? 10 : 7, bottomRadius: open ? 26 : 11))
+            return AnyShape(IslandShape(
+                shoulder: open ? 10 : IslandOutlineStore.closedShoulder,
+                bottomRadius: open ? openRadius(geometry: geometry) : IslandOutlineStore.closedBottomRadius,
+                fromTopEdge: true
+            ))
         }
-        return AnyShape(RoundedRectangle(cornerRadius: open ? 24 : geometry.collapsedSize.height / 2, style: .continuous))
+        return AnyShape(IslandShape(
+            shoulder: 0,
+            bottomRadius: open ? 26 : geometry.collapsedSize.height / 2,
+            fromTopEdge: false
+        ))
     }
 
     /// Open: solid black where the island meets the notch and behind the title row, fading
-    /// through the progress row into nearly bare Clear glass, so the desktop shows through the
-    /// lower half, refracted. Closed: solid black, indistinguishable from the notch.
+    /// smoothly with Needle's 7-stop eased curve into clear glass. Floating pills receive no top black fade.
+    /// Closed: solid black, indistinguishable from the notch.
     @ViewBuilder
     private func background(open: Bool, geometry: IslandGeometry) -> some View {
         let shape = shape(open: open, geometry: geometry)
         let material = environment.settings.surfaceMaterial.resolved(reduceTransparency: reduceTransparency)
-        let size = model.size
-        let height = max(1, geometry.expandedSize(content: size.expanded).height)
-        let band = geometry.hasNotch ? geometry.notchHeight : 34
-        // Black only where the island meets the notch, gone a few points below it, so the rest
-        // is the same bare Regular glass as the music bar.
-        let solidEnd = min(0.5, band / height)
-        let fadeEnd = min(0.7, (band + 20) / height)
+        let openSize = geometry.expandedSize(content: model.size.expanded)
+        let height = max(1, openSize.height)
+        let notchH = geometry.hasNotch ? geometry.notchHeight : 0
+
         ZStack {
             switch material {
-            case .liquidGlass:
-                // The glass itself is applied to the whole island (see `IslandGlass`); on systems
-                // without Liquid Glass, fall back to a blur.
+            case .liquidGlass, .refractive:
                 if !SurfaceMaterial.isLiquidGlassAvailable {
                     shape.fill(.ultraThinMaterial)
                 }
@@ -176,12 +207,21 @@ struct IslandView: View {
             case .solid:
                 shape.fill(Color(white: 0.06))
             }
-            if material != .solid {
+            if material != .solid && geometry.hasNotch {
+                // Needle's 7-stop eased optical black fade: black through the notch and title row,
+                // fading cleanly before reaching the scrubber and transport controls.
+                let clearGlass = material == .liquidGlass && environment.settings.glassAppearance.clear
+                let solidEnd = min(0.45, (notchH + (clearGlass ? 0 : 12)) / height)
+                let span = max(0.01, min(0.35, (clearGlass ? 14 : 36) / height))
                 shape.fill(LinearGradient(stops: [
                     .init(color: .black, location: 0),
                     .init(color: .black, location: solidEnd),
-                    .init(color: .black.opacity(0.5), location: (solidEnd + fadeEnd) / 2),
-                    .init(color: .clear, location: fadeEnd)
+                    .init(color: .black.opacity(0.83), location: min(1, solidEnd + span * 0.17)),
+                    .init(color: .black.opacity(0.60), location: min(1, solidEnd + span * 0.35)),
+                    .init(color: .black.opacity(0.35), location: min(1, solidEnd + span * 0.52)),
+                    .init(color: .black.opacity(0.15), location: min(1, solidEnd + span * 0.70)),
+                    .init(color: .black.opacity(0.08), location: min(1, solidEnd + span * 0.85)),
+                    .init(color: .clear, location: min(1, solidEnd + span))
                 ], startPoint: .top, endPoint: .bottom))
             }
             shape.fill(.black).opacity(open ? 0 : 1)
@@ -205,8 +245,9 @@ struct IslandView: View {
         if reduceMotion { return .opacity }
         return .asymmetric(
             insertion: .modifier(active: IslandReveal(progress: 0), identity: IslandReveal(progress: 1))
-                .animation(model.motion.open.delay(0.05)),
-            removal: .opacity.animation(.easeOut(duration: 0.1))
+                .animation(.easeOut(duration: 0.16).delay(0.03)),
+            removal: .modifier(active: IslandReveal(progress: 0), identity: IslandReveal(progress: 1))
+                .animation(.easeIn(duration: 0.1))
         )
     }
 }
@@ -219,10 +260,16 @@ private struct IslandGlass: ViewModifier {
     let enabled: Bool
     let open: Bool
     let shape: AnyShape
+    let appearance: GlassAppearance
+    @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
         if enabled, #available(macOS 26, *) {
-            content.glassEffect(open ? .regular : .identity, in: shape)
+            let strength = min(1, max(0, appearance.tintStrength))
+            let glass = (appearance.clear && contrast != .increased ? Glass.clear : Glass.regular)
+                .tint(strength > 0 ? appearance.tint.color.opacity(strength) : nil)
+            content.glassEffect(open ? glass : .identity, in: shape)
+                .background(shape.fill(.black.opacity(open ? appearance.backdropOpacity : 0)))
         } else {
             content
         }
@@ -262,16 +309,18 @@ private struct IslandControlGlassGroup<Content: View>: View {
 }
 
 /// Reveal for the open island's content: sharpens in from a slight blur while settling down
-/// toward its place, as if it were pulled out of the notch.
-private struct IslandReveal: ViewModifier {
-    let progress: Double
+/// toward its place, decoupled from container bounce so typography stays crisp.
+private struct IslandReveal: AnimatableModifier {
+    var progress: Double
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
 
     func body(content: Content) -> some View {
         content
             .opacity(progress)
-            .blur(radius: (1 - progress) * 5)
-            .scaleEffect(0.96 + 0.04 * progress, anchor: .top)
-            .offset(y: (1 - progress) * -10)
+            .blur(radius: (1 - progress) * 6)
     }
 }
 
@@ -424,7 +473,7 @@ private struct IslandOpenContent: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .clipped()
-            .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.34, dampingFraction: 1), value: model.page)
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : IslandMotion.pageEase, value: model.page)
         }
     }
 
@@ -477,6 +526,7 @@ private struct IslandOpenContent: View {
 }
 
 private struct IslandPageDots: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let pages: [IslandPage]
     let page: IslandPage
     let select: (IslandPage) -> Void
@@ -497,7 +547,7 @@ private struct IslandPageDots: View {
                 .accessibilityAddTraits(item == page ? [.isSelected] : [])
             }
         }
-        .animation(.spring(response: 0.3, dampingFraction: 1), value: page)
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : IslandMotion.pageEase, value: page)
     }
 }
 
@@ -557,7 +607,7 @@ private struct IslandPlayerPage: View {
                     control("backward.fill", label: "Previous track", size: transport.skip) { nowPlaying.previousTrack() }
                     control(state.isPlaying ? "pause.fill" : "play.fill", label: state.isPlaying ? "Pause" : "Play",
                             size: transport.play) { nowPlaying.playPause() }
-                        .modifier(IslandControlGlass(enabled: environment.settings.surfaceMaterial == .liquidGlass))
+                        .modifier(IslandControlGlass(enabled: environment.settings.surfaceMaterial.isGlass))
                     control("forward.fill", label: "Next track", size: transport.skip) { nowPlaying.nextTrack() }
                 }
                 }

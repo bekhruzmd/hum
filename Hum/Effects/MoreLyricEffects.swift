@@ -19,25 +19,33 @@ struct ChromeEffect: LyricEffect {
             ForEach(words.indices, id: \.self) { index in
                 let fill = context.fillForLayoutWord(index)
                 let sweep = -0.4 + fill * 1.8
+                let isSung = fill > 0
                 Text(words[index].text)
                     .font(.system(size: context.fontSize, weight: .heavy, design: .default))
+                    // Needle fx_chrome-inspired 7-stop beveled metallic reflection
                     .foregroundStyle(LinearGradient(stops: [
-                        .init(color: Color(white: 0.55), location: 0),
-                        .init(color: Color(white: 0.95), location: 0.42),
-                        .init(color: Color(white: 0.35), location: 0.5),
-                        .init(color: Color(white: 0.8), location: 1)
+                        .init(color: Color(white: isSung ? 0.98 : 0.60), location: 0),
+                        .init(color: Color(white: isSung ? 0.70 : 0.45), location: 0.22),
+                        .init(color: Color(white: isSung ? 1.00 : 0.85), location: 0.48),
+                        .init(color: Color(white: isSung ? 0.18 : 0.12), location: 0.51),
+                        .init(color: Color(white: isSung ? 0.38 : 0.25), location: 0.58),
+                        .init(color: Color(white: isSung ? 0.82 : 0.55), location: 0.82),
+                        .init(color: Color(white: isSung ? 0.95 : 0.70), location: 1.0)
                     ], startPoint: .top, endPoint: .bottom))
                     .overlay {
+                        // Diagonal thin-film iridescence sweep flash across the beveled chrome
                         LinearGradient(stops: [
-                            .init(color: .clear, location: max(0, sweep - 0.15)),
+                            .init(color: .clear, location: max(0, sweep - 0.22)),
+                            .init(color: context.palette.highlight.opacity(0.85), location: min(1, max(0, sweep - 0.05))),
                             .init(color: .white, location: min(1, max(0, sweep))),
-                            .init(color: .clear, location: min(1, sweep + 0.15))
-                        ], startPoint: .leading, endPoint: .trailing)
+                            .init(color: context.palette.primary.opacity(0.75), location: min(1, max(0, sweep + 0.05))),
+                            .init(color: .clear, location: min(1, sweep + 0.22))
+                        ], startPoint: .topLeading, endPoint: .bottomTrailing)
                         .mask(Text(words[index].text).font(.system(size: context.fontSize, weight: .heavy)))
                         .opacity(fill > 0 && fill < 1 ? 1 : 0)
                     }
-                    .opacity(fill > 0 ? 1 : 0.45)
-                    .shadow(color: context.palette.highlight.opacity(fill > 0 ? 0.5 : 0), radius: 8)
+                    .opacity(isSung ? 1 : 0.42)
+                    .shadow(color: isSung ? context.palette.highlight.opacity(0.4) : .clear, radius: 10)
                     .fixedSize()
             }
         }

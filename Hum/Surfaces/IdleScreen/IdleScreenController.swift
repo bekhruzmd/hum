@@ -222,6 +222,10 @@ private struct IdleScreenRoot: View {
                     .humSurface(material: environment.settings.surfaceMaterial, shape: Capsule(),
                                 interactive: true, appearance: environment.settings.glassAppearance)
                     .padding(24)
+                    .opacity(controls.visible ? 1 : 0)
+                    .offset(y: controls.visible ? 0 : -8)
+                    .allowsHitTesting(controls.visible)
+                    .animation(MusicBar.motion, value: controls.visible)
                     .help("Exit scene (Escape)")
                 }
             }

@@ -99,3 +99,31 @@ final class IslandEdgeCutoutTests: XCTestCase {
         XCTAssertEqual(frame.maxY, 982, "touches the top edge, so the light must wrap it")
     }
 }
+
+
+final class IslandPresentationContourTests: XCTestCase {
+    func testExpandedOutlinePreservesShouldersAndDisplayScaling() {
+        let display = DisplayEdgeGeometry(id: "laptop", size: CGSize(width: 1512, height: 982))
+        let open = EdgeCutout(displayID: "laptop", rect: CGRect(x: 521, y: 0, width: 470, height: 216),
+                              bottomRadius: 26, shoulder: 10)
+        let contour = display.resolved(in: CGSize(width: 756, height: 491), cutoutOverride: open)
+        XCTAssertEqual(contour.camera.height, 108)
+        XCTAssertEqual(contour.camera.width, 235)
+        XCTAssertEqual(contour.cameraShoulder, 5)
+        XCTAssertEqual(contour.cameraRadius, 13)
+    }
+
+    @MainActor func testHiddenIslandCannotPublishStaleAnimationFrames() {
+        let store = IslandOutlineStore()
+        let frame = EdgeCutout(displayID: "laptop", rect: CGRect(x: 500, y: 0, width: 400, height: 200),
+                               bottomRadius: 26, shoulder: 10)
+        store.setVisible(true)
+        store.update(frame)
+        XCTAssertEqual(store.cutout, frame)
+        store.setVisible(false)
+        store.update(frame)
+        XCTAssertNil(store.cutout)
+        store.setVisible(true)
+        XCTAssertEqual(store.cutout, frame, "Restoring visibility must restore the latest presentation")
+    }
+}

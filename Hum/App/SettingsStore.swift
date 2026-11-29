@@ -124,7 +124,17 @@ final class SettingsStore {
         glassAppearance = defaults.data(forKey: "glassAppearance").flatMap { try? JSONDecoder().decode(GlassAppearance.self, from: $0) } ?? .default
         playerBottomInset = defaults.object(forKey: "playerBottomInset") as? Double ?? 0.18
         idleAutoHidePlayer = defaults.bool(forKey: "idleAutoHidePlayer")
-        surfaceMaterial = SurfaceMaterial(rawValue: defaults.string(forKey: "surfaceMaterial") ?? "") ?? .liquidGlass
+        // Refractive replaces Liquid Glass as the glass choice (it is Liquid Glass wherever Hum
+        // can't refract what's behind), once.
+        var material = SurfaceMaterial(rawValue: defaults.string(forKey: "surfaceMaterial") ?? "") ?? .refractive
+        if !defaults.bool(forKey: "migratedToRefractive") {
+            defaults.set(true, forKey: "migratedToRefractive")
+            if material == .liquidGlass {
+                material = .refractive
+                defaults.set(material.rawValue, forKey: "surfaceMaterial")
+            }
+        }
+        surfaceMaterial = material
         islandEnabled = defaults.object(forKey: "islandEnabled") as? Bool ?? true
         islandShowsOverFullScreen = defaults.bool(forKey: "islandShowsOverFullScreen")
         islandShowsLyrics = defaults.object(forKey: "islandShowsLyrics") as? Bool ?? true

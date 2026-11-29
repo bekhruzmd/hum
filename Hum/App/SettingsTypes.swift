@@ -118,24 +118,30 @@ enum IslandMotion: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Opening spring. Smooth and Snappy are critically damped (no overshoot); only Bouncy
-    /// overshoots, for people who want a physical feel.
+    /// Smooth and Snappy settle without overshoot. Bouncy follows the measured Needle
+    /// opening spring (response 0.4, damping 0.66).
     var open: Animation {
         switch self {
         case .smooth: return .spring(response: 0.38, dampingFraction: 1)
         case .snappy: return .spring(response: 0.28, dampingFraction: 1)
-        case .bouncy: return .spring(response: 0.42, dampingFraction: 0.78)
+        case .bouncy: return .spring(response: 0.4, dampingFraction: 0.66)
         }
     }
 
-    /// Closing spring: always critically damped so it tucks cleanly into the notch.
+    /// Closing springs settle quickly; Bouncy uses Needle's measured 0.3 / 0.95 spring.
     var close: Animation {
         switch self {
         case .smooth: return .spring(response: 0.32, dampingFraction: 1)
         case .snappy: return .spring(response: 0.24, dampingFraction: 1)
-        case .bouncy: return .spring(response: 0.34, dampingFraction: 1)
+        case .bouncy: return .spring(response: 0.3, dampingFraction: 0.95)
         }
     }
+
+    /// Needle's dedicated closed hover peek spring (growth on pointer dwell).
+    static let peek: Animation = .spring(response: 0.3, dampingFraction: 0.68)
+
+    /// Needle's signature page transition and dots morph spring.
+    static let pageEase: Animation = .spring(response: 0.45, dampingFraction: 0.86)
 }
 
 enum IslandSize: String, CaseIterable, Identifiable {
@@ -279,6 +285,9 @@ struct GlowAppearance: Codable, Equatable, Sendable {
 /// lyrics window's control bar.
 enum SurfaceMaterial: String, CaseIterable, Identifiable, Codable, Sendable {
     case liquidGlass
+    /// Refracting glass with dispersion and glare (after Liquid Glass Studio) where Hum draws
+    /// the scene behind it; Liquid Glass everywhere else.
+    case refractive
     case frosted
     case solid
 
@@ -287,10 +296,14 @@ enum SurfaceMaterial: String, CaseIterable, Identifiable, Codable, Sendable {
     var displayName: String {
         switch self {
         case .liquidGlass: return "Liquid Glass"
+        case .refractive: return "Refractive"
         case .frosted: return "Frosted"
         case .solid: return "Solid"
         }
     }
+
+    /// Liquid Glass or Refractive.
+    var isGlass: Bool { self == .liquidGlass || self == .refractive }
 
     /// Liquid Glass needs macOS 26 or later.
     static var isLiquidGlassAvailable: Bool {
@@ -302,8 +315,10 @@ enum SurfaceMaterial: String, CaseIterable, Identifiable, Codable, Sendable {
     /// back to Frosted on systems that don't have it.
     func resolved(reduceTransparency: Bool) -> SurfaceMaterial {
         if reduceTransparency { return .solid }
-        if self == .liquidGlass && !Self.isLiquidGlassAvailable { return .frosted }
-        return self
+        // Surfaces over other apps can't refract them; they use Liquid Glass.
+        let material = self == .refractive ? .liquidGlass : self
+        if material == .liquidGlass && !Self.isLiquidGlassAvailable { return .frosted }
+        return material
     }
 }
 
@@ -318,13 +333,13 @@ struct GlassAppearance: Codable, Equatable, Sendable {
     static var clearMedia: GlassAppearance {
         var appearance = GlassAppearance()
         appearance.clear = true
-        appearance.darkening = 0.3
+        appearance.darkening = 0.08
         return appearance
     }
 
-    /// Regular glass supplies its own adaptive contrast; Clear needs a dimming layer.
+    /// Optional contrast treatment beneath native glass. Clear does not require a fixed opacity.
     var backdropOpacity: Double {
         let value = darkening.isFinite ? min(0.8, max(0, darkening)) : 0
-        return clear ? max(0.3, value) : value
+        return value
     }
 }

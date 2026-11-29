@@ -87,6 +87,7 @@ targets:
       - Hum/Surfaces/Island/PlaybackBars.swift
       - Hum/Surfaces/Cinematic/CinematicRefraction.metal
       - Hum/Surfaces/Cinematic/CinematicEdgeGlow.metal
+      - Hum/Surfaces/Cinematic/StudioGlass.metal
       - Hum/Surfaces/Cinematic/DisplayEdgeGeometry.swift
       - Hum/Surfaces/Cinematic/DisplayEdgeGlow.swift
       - Hum/Surfaces/Cinematic/MonochromeArtwork.swift

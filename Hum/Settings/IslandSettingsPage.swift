@@ -118,10 +118,10 @@ struct IslandPreview: View {
             ZStack(alignment: .top) {
                 let shape = IslandShape(shoulder: (open ? 10 : 7) * scale, bottomRadius: (open ? 26 : 11) * scale)
                 ZStack {
-                    // Same recipe as the real island: Regular glass, black only at the notch band.
-                    if material == .liquidGlass, #available(macOS 26, *) {
+                    // Preview the selected native glass style and tint, with black only at the notch band.
+                    if material.isGlass, #available(macOS 26, *) {
                         // Real (nearly invisible) content: glass on an empty view draws nothing.
-                        shape.fill(Color.black.opacity(0.001)).glassEffect(.regular, in: shape)
+                        SurfaceBackground(material: material, shape: shape, appearance: appearance)
                     } else if material == .solid {
                         shape.fill(Color(white: 0.06))
                     } else {
@@ -233,6 +233,10 @@ struct MaterialPicker: View {
             }
         }
         .pickerStyle(.segmented)
+        if selection == .refractive {
+            Text("Refractive bends and splits the light at the edges, with a glare that catches the rim (after Liquid Glass Studio). It shows on the player over the idle screen, screensaver and desktop; the island and floating windows use Liquid Glass.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
         if !SurfaceMaterial.isLiquidGlassAvailable {
             Text("Liquid Glass needs macOS 26 or later; Frosted is used instead.")
                 .font(.caption).foregroundStyle(.secondary)

@@ -157,6 +157,7 @@ struct MusicBar: View {
                     Spacer(minLength: 0)
                     control(data.isPlaying ? "pause.fill" : "play.fill", label: data.isPlaying ? "Pause" : "Play",
                             size: 21, action: actions?.playPause)
+                        .modifier(MusicBarPlayGlass(enabled: data.surfaceMaterial.isGlass))
                     Spacer(minLength: 0)
                     control("forward.fill", label: "Next track", size: 17, action: actions?.next)
                     Spacer(minLength: 0)
@@ -239,21 +240,71 @@ struct MusicBar: View {
         .accessibilityLabel(expanded ? "Collapse artwork" : "Expand artwork")
     }
 
-    @ViewBuilder
     private func control(_ symbol: String, label: String, size: CGFloat, action: (() -> Void)?) -> some View {
-        let icon = Image(systemName: symbol)
-            .font(.system(size: size, weight: .semibold))
-            .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace.offUp))
-            .animation(.easeOut(duration: 0.16), value: symbol)
-            .frame(width: 36, height: 34)
-            .contentShape(Rectangle())
+        MusicBarControl(symbol: symbol, label: label, size: size, action: action)
+    }
+}
+
+/// The symbol carries playback feedback while its hit target stays still.
+private struct MusicBarControl: View {
+    let symbol: String
+    let label: String
+    let size: CGFloat
+    let action: (() -> Void)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @State private var isHovered = false
+    @State private var taps = 0
+
+    var body: some View {
         if let action {
-            Button(action: action) { icon }
+            Button {
+                if !reduceMotion && (symbol.hasPrefix("backward") || symbol.hasPrefix("forward")) {
+                    taps += 1
+                }
+                action()
+            } label: {
+                icon
+                    .background {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(.primary.opacity(isHovered ? (contrast == .increased ? 0.22 : 0.1) : 0))
+                    }
+            }
                 .buttonStyle(MusicBarButtonStyle())
+                .onHover { isHovered = $0 }
+                .animation(.easeOut(duration: 0.16), value: isHovered)
                 .help(label)
                 .accessibilityLabel(label)
         } else {
             icon.accessibilityHidden(true)
+        }
+    }
+
+    private var icon: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size, weight: .semibold))
+            .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace.downUp.byLayer))
+            .symbolEffect(.bounce.byLayer, value: taps)
+            .animation(.easeOut(duration: 0.16), value: symbol)
+            .frame(width: 36, height: 34)
+            .contentShape(Rectangle())
+    }
+}
+
+/// Primary play/pause control glass disc on macOS 26+, matching Needle's tactile button glass.
+private struct MusicBarPlayGlass: ViewModifier {
+    let enabled: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        if enabled, !reduceTransparency, #available(macOS 26, *) {
+            content
+                .environment(\.colorScheme, colorScheme)
+                .glassEffect(.clear.interactive(), in: .circle)
+                .environment(\.colorScheme, .light)
+        } else {
+            content
         }
     }
 }
@@ -308,6 +359,8 @@ private struct MusicBarProgress: View {
                             dragTrack = nil
                         })
                     .onHover { isHovered = onSeek != nil && $0 }
+                    .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 1), value: isHovered)
+                    .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 1), value: dragFraction != nil)
                 }
                 Text("−" + Self.format((1 - fraction) * total)).frame(width: 35, alignment: .trailing)
             }
@@ -315,7 +368,10 @@ private struct MusicBarProgress: View {
             .foregroundStyle(.secondary)
             .frame(height: 18)
         }
-        .onChange(of: identity) { _, _ in dragFraction = nil }
+        .onChange(of: identity) { _, _ in
+            dragFraction = nil
+            // Keep dragTrack until release: a gesture begun on the old song must not seek the new one.
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Playback position")
         .accessibilityValue("\(Self.format(position(Date()))) of \(Self.format(duration))")

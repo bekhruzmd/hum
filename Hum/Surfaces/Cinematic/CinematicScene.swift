@@ -49,6 +49,7 @@ struct CinematicScene: View {
     var displayOverride: DisplayEdgeGeometry? = nil
     /// The idle screen hides the player until the pointer moves.
     var playerBarVisible = true
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     /// Clicking empty space (not the player) — the idle screen uses it to close.
     var onBackgroundTap: (() -> Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -92,6 +93,10 @@ struct CinematicScene: View {
                     }
                     .frame(width: size.width, height: size.height)
                 }
+                .frame(width: size.width, height: size.height)
+                .modifier(StudioGlassEffect(rect: glassRect(size: size, unit: unit),
+                                            radius: glassCornerRadius * barScale(unit), scale: barScale(unit),
+                                            darkening: data.glassAppearance.darkening, enabled: usesStudioGlass))
                 .allowsHitTesting(false)
                 if let onBackgroundTap {
                     Color.clear
@@ -109,6 +114,7 @@ struct CinematicScene: View {
                     let scale = min(1, max(0.25, unit / 720))
                     MusicBar(data: data, animate: animate, isArtworkExpanded: $isArtworkExpanded,
                              actions: playerActions)
+                        .environment(\.ownsGlassBackdrop, true)
                         .scaleEffect(scale, anchor: .bottom)
                         .frame(width: MusicBar.width * scale)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -167,6 +173,27 @@ struct CinematicScene: View {
             .shadow(color: .black.opacity(0.8), radius: 8)
     }
 
+    // MARK: Refractive glass
+
+    private var usesStudioGlass: Bool {
+        data.surfaceMaterial == .refractive && !reduceTransparency && data.track != nil
+            && data.showsPlayerBar && playerBarVisible
+    }
+
+    private var glassCornerRadius: CGFloat {
+        CGFloat(min(38, max(12, data.glassAppearance.cornerRadius)))
+    }
+
+    private func barScale(_ unit: CGFloat) -> CGFloat { min(1, max(0.25, unit / 720)) }
+
+    /// Where the music bar's card sits, in scene coordinates.
+    private func glassRect(size: CGSize, unit: CGFloat) -> SIMD4<Float> {
+        let scale = barScale(unit)
+        let width = MusicBar.width * scale, height = MusicBar.cardHeight * scale
+        let bottom = size.height * (1 - playerBottomInset)
+        return SIMD4(Float((size.width - width) / 2), Float(bottom - height), Float(width), Float(height))
+    }
+
     private var playerBottomInset: Double {
         data.playerBottomInset.isFinite ? min(0.32, max(0.08, data.playerBottomInset)) : 0.18
     }
@@ -193,14 +220,14 @@ struct CinematicScene: View {
                                         previous: index > 0 ? data.lines[index - 1] : nil,
                                         lyricTime: data.lyricTime)
                             .id("\(trackIdentity)-\(index)")
-                            .transition(.opacity)
+                            .transition(lyricTransition)
                     } else {
                         Text("Lyrics begin shortly")
                             .font(.system(size: unit * 0.022, design: .serif))
                             .foregroundStyle(.white.opacity(0.6))
                     }
                 }
-                .animation(.easeOut(duration: reduceMotion ? 0.15 : 0.28), value: index)
+                .animation(.easeOut(duration: reduceMotion ? 0.15 : 0.32), value: index)
                 .animation(.easeOut(duration: 0.28), value: trackIdentity)
             }
             .frame(width: size.width * 0.88)
@@ -223,6 +250,41 @@ struct CinematicScene: View {
         }
     }
 
+    /// Text enters from below as the preceding phrase recedes. Spatial effects already own
+    /// their choreography, so moving their entire scene would fight the word animation.
+    private var lyricTransition: AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        switch data.effect {
+        case .karaokeFill, .glow, .typewriter, .wave, .chrome, .waveform:
+            return .asymmetric(
+                insertion: .modifier(active: CinematicLyricReveal(phase: 1),
+                                     identity: CinematicLyricReveal(phase: 0))
+                    .animation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.32)),
+                removal: .modifier(active: CinematicLyricReveal(phase: -1),
+                                   identity: CinematicLyricReveal(phase: 0))
+                    .animation(.easeOut(duration: 0.14))
+            )
+        default:
+            return .opacity
+        }
+    }
+
+}
+
+private struct CinematicLyricReveal: ViewModifier, Animatable {
+    var phase: Double
+
+    var animatableData: Double {
+        get { phase }
+        set { phase = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(1 - abs(phase))
+            .blur(radius: abs(phase) * 3)
+            .offset(y: phase * 10)
+    }
 }
 
 /// Vector light refractions: a bowed poster frame and soft crossing beams.
@@ -273,3 +335,25 @@ private struct CinematicLight: View {
 }
 
 private final class CinematicShaderBundle: NSObject {}
+
+/// Refracting glass under the music bar (StudioGlass.metal).
+private struct StudioGlassEffect: ViewModifier {
+    let rect: SIMD4<Float>
+    let radius: CGFloat
+    let scale: CGFloat
+    let darkening: Double
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .compositingGroup()
+            .layerEffect(
+                ShaderLibrary.bundle(Bundle(for: CinematicShaderBundle.self)).humStudioGlass(
+                    .float4(rect[0], rect[1], rect[2], rect[3]),
+                    .float(Float(radius)),
+                    .float(Float(scale)),
+                    .float4(0, 0, 0, Float(min(0.6, max(0.18, darkening))))),
+                maxSampleOffset: CGSize(width: 90, height: 90),
+                isEnabled: enabled)
+    }
+}

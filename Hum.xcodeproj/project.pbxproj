@@ -89,6 +89,7 @@
 		813E38A2BD57EFF9DE30EC45 /* ScreensaverFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4287C57AE7F90E7371D8E9D7 /* ScreensaverFeed.swift */; };
 		831262743C2E2CEB843A9834 /* ScreensaverFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4287C57AE7F90E7371D8E9D7 /* ScreensaverFeed.swift */; };
 		83DF9C920F9531075CB20666 /* LyricsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3AD6D449149B285C1989F7B /* LyricsService.swift */; };
+		85049930CCD1E170747F81DF /* StudioGlass.metal in Sources */ = {isa = PBXBuildFile; fileRef = 5C9E18352371283D5896A107 /* StudioGlass.metal */; };
 		876E49123A22B75C92127668 /* SurfaceBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 169F5A9AE1B57DE1165D6EDD /* SurfaceBackground.swift */; };
 		88CB770BDB8A1A694A4879F9 /* IslandGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2C2459F18FDA90885BC10A4 /* IslandGeometryTests.swift */; };
 		88FAE74991DB0C621105D8F7 /* _locales in Resources */ = {isa = PBXBuildFile; fileRef = B560FD35E135300FA02FF216 /* _locales */; };
@@ -170,6 +171,7 @@
 		FBC31F9A1E9C3AE82BA2B00F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13DC146A3DB8BA742CE42ECB /* AppDelegate.swift */; };
 		FC7B8149C9C97DDFF5C86AA5 /* SurfaceBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 169F5A9AE1B57DE1165D6EDD /* SurfaceBackground.swift */; };
 		FDDDF182CAE9E768859A99A7 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE28812388702A693285E830 /* SettingsView.swift */; };
+		FE27CA6D74E71260B23A914D /* StudioGlass.metal in Sources */ = {isa = PBXBuildFile; fileRef = 5C9E18352371283D5896A107 /* StudioGlass.metal */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -278,6 +280,7 @@
 		57B9288A709985A92958A959 /* PlayerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerApp.swift; sourceTree = "<group>"; };
 		585010E332D2C8FFD45F5DF1 /* HumTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HumTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5C2D033E45210D705ACC2EA1 /* SafariWebExtensionHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariWebExtensionHandler.swift; sourceTree = "<group>"; };
+		5C9E18352371283D5896A107 /* StudioGlass.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = StudioGlass.metal; sourceTree = "<group>"; };
 		626D30B0BCC98BE8E15294CA /* MenuBarContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarContent.swift; sourceTree = "<group>"; };
 		62BB3F55E9CA16FF619FC44A /* LyricsTicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsTicker.swift; sourceTree = "<group>"; };
 		63A6ED1258E68784878367DF /* DisplayEdgeSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayEdgeSettings.swift; sourceTree = "<group>"; };
@@ -579,6 +582,7 @@
 				C5D3C82EE903D1B342916266 /* ScreensaverCommand.swift */,
 				4287C57AE7F90E7371D8E9D7 /* ScreensaverFeed.swift */,
 				03A6EBA3FF677D9ACC357F21 /* ScreensaverFeedWriter.swift */,
+				5C9E18352371283D5896A107 /* StudioGlass.metal */,
 			);
 			path = Cinematic;
 			sourceTree = "<group>";
@@ -926,6 +930,7 @@
 				813E38A2BD57EFF9DE30EC45 /* ScreensaverFeed.swift in Sources */,
 				E20B27695BEBD90B77728AC9 /* SeededRandom.swift in Sources */,
 				D135720F1A0100B8335A132A /* SettingsTypes.swift in Sources */,
+				FE27CA6D74E71260B23A914D /* StudioGlass.metal in Sources */,
 				876E49123A22B75C92127668 /* SurfaceBackground.swift in Sources */,
 				AA41B5DD20C95881698EC00D /* TypewriterEffect.swift in Sources */,
 				D1FA942B8ECE3654DC10782A /* WaveEffect.swift in Sources */,
@@ -1035,6 +1040,7 @@
 				102F3A98ABF9582A50733C15 /* SoundSynth.swift in Sources */,
 				3BDD68F3A81D775FB88DB61D /* SpotifySource.swift in Sources */,
 				459BC414D0B257CBB3E18EF1 /* StateView.swift in Sources */,
+				85049930CCD1E170747F81DF /* StudioGlass.metal in Sources */,
 				FC7B8149C9C97DDFF5C86AA5 /* SurfaceBackground.swift in Sources */,
 				F5CF925C999A15EDA16EB514 /* SystemAudioTap.swift in Sources */,
 				DE418A81078C068ABD99F202 /* Track.swift in Sources */,
