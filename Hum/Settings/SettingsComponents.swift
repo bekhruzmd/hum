@@ -169,12 +169,19 @@ struct PreviewWell<Content: View>: View {
 }
 
 /// `NSVisualEffectView` for sidebar and window materials.
+/// Must never intercept mouse events so controls and buttons layered above receive clicks.
+final class PassthroughVisualEffectView: NSVisualEffectView {
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        nil
+    }
+}
+
 struct VisualEffectBackground: NSViewRepresentable {
     var material: NSVisualEffectView.Material
     var blending: NSVisualEffectView.BlendingMode = .behindWindow
 
     func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
+        let view = PassthroughVisualEffectView()
         view.material = material
         view.blendingMode = blending
         view.state = .followsWindowActiveState

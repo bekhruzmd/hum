@@ -17,21 +17,18 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        // A system split view: on macOS 26 the sidebar is Apple's floating Liquid Glass sidebar,
-        // with native selection, keyboard navigation and accessibility.
-        NavigationSplitView {
+        HStack(spacing: 0) {
             sidebar
-                // The list's own minimum width is what the split view honors when hosted
-                // outside a SwiftUI scene; the column width alone left it at the default.
-                .frame(minWidth: Self.sidebarWidth)
-                .navigationSplitViewColumnWidth(Self.sidebarWidth)
-                .toolbar(removing: .sidebarToggle)
-        } detail: {
+                .frame(width: Self.sidebarWidth)
+                .background(VisualEffectBackground(material: .sidebar))
+            Divider()
             page(selection)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .id(selection)
                 .transition(.opacity)
         }
+        .background(VisualEffectBackground(material: .windowBackground))
+        .ignoresSafeArea()
         // Fill whatever the window gives; the window owns the fixed size.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(.easeOut(duration: 0.15), value: selection)
@@ -41,27 +38,36 @@ struct SettingsView: View {
     // MARK: Sidebar
 
     private var sidebar: some View {
-        List(selection: Binding<SettingsPage?>(get: { selection }, set: { if let page = $0 { selection = page } })) {
-            if visible(.nowPlaying) { row(.nowPlaying) }
-            let features = SettingsPage.features.filter(visible)
-            if !features.isEmpty {
-                Section("Features") {
-                    ForEach(features) { row($0) }
+        VStack(alignment: .leading, spacing: 2) {
+            // Room for the window's traffic lights.
+            Color.clear.frame(height: 38)
+
+            searchField
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    if visible(.nowPlaying) { row(.nowPlaying) }
+                    let features = SettingsPage.features.filter(visible)
+                    if !features.isEmpty {
+                        sectionLabel("Features")
+                        ForEach(features) { row($0) }
+                    }
+                    if visible(.general) {
+                        sectionLabel("Hum")
+                        row(.general)
+                    }
                 }
+                .padding(.horizontal, 10)
             }
-            if visible(.general) {
-                Section("Hum") { row(.general) }
-            }
+            .scrollIndicators(.never)
         }
-        .listStyle(.sidebar)
-        .safeAreaInset(edge: .top, spacing: 0) { searchField }
         .overlay {
             if matches.isEmpty {
                 VStack(spacing: 4) {
                     Text("No Results").font(.system(size: 13, weight: .semibold))
                     Text("Nothing matches “\(search)”.").font(.caption).foregroundStyle(.secondary)
                 }
-                .padding(.top, 40)
+                .padding(.top, 90)
                 .frame(maxHeight: .infinity, alignment: .top)
             }
         }
@@ -87,8 +93,7 @@ struct SettingsView: View {
         .frame(height: 28)
         .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         .padding(.horizontal, 10)
-        .padding(.top, 4)
-        .padding(.bottom, 6)
+        .padding(.bottom, 8)
     }
 
     private var matches: [SettingsPage] { SettingsPage.allCases.filter(visible) }
@@ -113,6 +118,7 @@ struct SettingsView: View {
             }
         }
         .opacity(0)
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
@@ -127,21 +133,45 @@ struct SettingsView: View {
         return page.title.lowercased().contains(query) || page.keywords.contains(query)
     }
 
+    private func sectionLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 8)
+            .padding(.top, 12)
+            .padding(.bottom, 2)
+    }
+
     private func row(_ page: SettingsPage) -> some View {
-        Label {
-            HStack {
+        let selected = selection == page
+        return Button {
+            selection = page
+        } label: {
+            HStack(spacing: 9) {
+                SettingsIconTile(page: page, size: 22)
                 Text(page.title)
+                    .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(.primary)
                 Spacer(minLength: 4)
                 if isOff(page) {
-                    Text("Off").foregroundStyle(.secondary)
+                    Text("Off")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
                 }
             }
-        } icon: {
-            SettingsIconTile(page: page, size: 22)
+            .padding(.horizontal, 6)
+            .frame(height: 32)
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.primary.opacity(0.12))
+                }
+            }
+            .contentShape(Rectangle())
         }
-        .tag(page as SettingsPage?)
+        .buttonStyle(.plain)
         .help(shortcutHint(page))
         .accessibilityLabel(page.title + (isOff(page) ? ", off" : ""))
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 
     private func shortcutHint(_ page: SettingsPage) -> String {

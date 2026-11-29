@@ -107,9 +107,10 @@ final class WindowManager: NSObject, NSWindowDelegate {
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
             window.isMovableByWindowBackground = true
+            window.isMovableByWindowBackground = false
             window.isReleasedWhenClosed = false
             window.delegate = self
-            let hosting = NSHostingView(rootView: OnboardingView(environment: environment) { [weak self] in
+            let hosting = InteractiveHostingView(rootView: OnboardingView(environment: environment) { [weak self] in
                 self?.onboardingWindow?.performClose(nil)
             })
             hosting.sizingOptions = []
@@ -117,8 +118,8 @@ final class WindowManager: NSObject, NSWindowDelegate {
             window.center()
             onboardingWindow = window
         }
-        NSApp.activate(ignoringOtherApps: true)
         onboardingWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     func closeSettings() {
@@ -128,8 +129,8 @@ final class WindowManager: NSObject, NSWindowDelegate {
     func showSettings() {
         let window = settingsWindow ?? makeSettingsWindow()
         settingsWindow = window
-        NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     private func makeSettingsWindow() -> NSWindow {
@@ -143,11 +144,11 @@ final class WindowManager: NSObject, NSWindowDelegate {
         window.title = "Settings"
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.isMovableByWindowBackground = true
+        window.isMovableByWindowBackground = false
         // A bare hosting view with no sizing options: animated previews must never drive the
         // window size (that once made AppKit re-layout every frame until the app quit), and a
         // hosting controller would add the title bar's height on top of the page.
-        let hosting = NSHostingView(rootView: SettingsView(environment: environment))
+        let hosting = InteractiveHostingView(rootView: SettingsView(environment: environment))
         hosting.sizingOptions = []
         window.contentView = hosting
         window.isReleasedWhenClosed = false
@@ -302,5 +303,13 @@ private struct MiniPlayerContent: View {
             }
             .onChange(of: windows.isPlayerArtworkExpanded) { _, _ in windows.resizeMiniPlayer() }
             .onExitCommand { windows.toggleMiniPlayer() }
+    }
+}
+
+/// NSHostingView subclass that responds to first-mouse clicks immediately,
+/// even when the window was inactive.
+final class InteractiveHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
     }
 }

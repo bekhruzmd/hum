@@ -29,6 +29,13 @@ final class SettingsWindowTests: XCTestCase {
         environment.windows.showSettings()
         let window = NSApp.windows.first { $0.title == "Settings" }
         XCTAssertNotNil(window)
+        XCTAssertFalse(window?.isMovableByWindowBackground ?? true, "Settings window must not be movable by background")
+        XCTAssertTrue(window?.contentView?.acceptsFirstMouse(for: nil) ?? false, "Hosting view must accept first mouse clicks immediately")
+        
+        // Ensure background visual effect views do not intercept clicks
+        let hit = window?.contentView?.hitTest(NSPoint(x: 400, y: 300))
+        XCTAssertFalse(hit is NSVisualEffectView, "VisualEffectBackground must not intercept hits intended for controls")
+
         for effect in LyricEffectKind.allCases {
             environment.settings.lyricEffect = effect
             RunLoop.main.run(until: Date().addingTimeInterval(0.6))
