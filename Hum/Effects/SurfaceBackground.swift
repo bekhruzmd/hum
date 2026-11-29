@@ -17,7 +17,8 @@ struct SurfaceBackground<S: Shape>: View {
     var solidColor: Color = Color(white: 0.07)
 
     var body: some View {
-        Color.clear.humSurface(material: material, shape: shape, darkening: darkening,
+        // A nearly invisible fill rather than Color.clear: glass needs real content to sit behind.
+        shape.fill(Color.black.opacity(0.001)).humSurface(material: material, shape: shape, darkening: darkening,
                                interactive: interactive, appearance: appearance, solidColor: solidColor)
     }
 }
@@ -32,6 +33,7 @@ private struct SurfaceMaterialModifier<S: Shape>: ViewModifier {
     let solidColor: Color
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var colorScheme
 
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -41,8 +43,12 @@ private struct SurfaceMaterialModifier<S: Shape>: ViewModifier {
                 let strength = min(1, max(0, appearance.tintStrength))
                 let glass = (appearance.clear && contrast != .increased ? Glass.clear : Glass.regular)
                     .tint(strength > 0 ? appearance.tint.color.opacity(strength) : nil)
+                // Content keeps its color scheme; the glass itself renders in light appearance,
+                // which shows what's behind bright and true to color (dark glass goes muddy grey).
                 content
+                    .environment(\.colorScheme, colorScheme)
                     .glassEffect(glass.interactive(interactive && appearance.interactive), in: shape)
+                    .environment(\.colorScheme, .light)
                     .background(shape.fill(.black.opacity(appearance.backdropOpacity)))
                     .contentShape(shape)
             } else {

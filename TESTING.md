@@ -336,3 +336,9 @@ the ♪ in the menu bar.
 - Open island with Liquid Glass: black through the notch and title row, fading into clear glass;
   the desktop shows through the lower half. Controls stay readable over a bright wallpaper.
   Increase Contrast → denser Regular glass. Reduce Transparency → solid.
+
+## Light-rendered Liquid Glass
+- Open island over a bright wallpaper: the lower half is bright, clear glass showing the desktop in
+  its true colors with a soft rim, not a grey haze. Text and controls stay white.
+- Idle-scene music player with Liquid Glass: same bright glass, white text.
+- Increase Contrast → Regular glass; Reduce Transparency → solid.

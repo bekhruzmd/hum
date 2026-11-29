@@ -94,7 +94,8 @@ struct IslandPreview: View {
                     // Same recipe as the real island: Clear glass, black through the title row,
                     // fading into nearly bare glass.
                     if material == .liquidGlass, #available(macOS 26, *) {
-                        Color.clear.glassEffect(.clear, in: shape)
+                        // Real (nearly invisible) content: glass on an empty view draws nothing.
+                        shape.fill(Color.black.opacity(0.001)).glassEffect(.clear, in: shape)
                     } else if material == .solid {
                         shape.fill(Color(white: 0.06))
                     } else {

@@ -19,6 +19,9 @@ final class IslandPanel: NSPanel {
         becomesKeyOnlyIfNeeded = true
         isReleasedWhenClosed = false
         animationBehavior = .none
+        // Light window appearance gives Liquid Glass its brightest rim and truest color; the
+        // island's content sets its own dark color scheme for white text.
+        appearance = NSAppearance(named: .aqua)
     }
 
     /// Key status lets the scrubber drag and buttons respond without activating Hum.

@@ -67,13 +67,22 @@ struct IslandView: View {
                 .mask(shape(open: open, geometry: geometry))
             }
             .frame(width: size.width, height: size.height)
+            // Content stays dark-mode (white text and icons) …
+            .environment(\.colorScheme, .dark)
+            // … while the glass renders in light appearance: dark-appearance glass is a muddy
+            // grey that washes out the desktop; light glass shows it bright and true to color.
+            .modifier(IslandGlass(
+                enabled: environment.settings.surfaceMaterial.resolved(reduceTransparency: reduceTransparency) == .liquidGlass,
+                regular: contrast == .increased,
+                shape: shape(open: open, geometry: geometry)
+            ))
+            .environment(\.colorScheme, .light)
             .contentShape(shape(open: open, geometry: geometry))
             .onTapGesture { if !open { interactions.tap() } }
             .simultaneousGesture(pullGesture(open: open))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .animation(reduceMotion ? .easeOut(duration: 0.15) : (open ? model.motion.open : model.motion.close), value: open)
             .animation(.spring(response: 0.25, dampingFraction: 1), value: model.isHinting)
-            .environment(\.colorScheme, .dark)
         }
     }
 
@@ -102,11 +111,9 @@ struct IslandView: View {
         ZStack {
             switch material {
             case .liquidGlass:
-                if #available(macOS 26, *) {
-                    // Clear glass: high transparency, real refraction, system rim lighting.
-                    // Increase Contrast asks for the denser Regular glass.
-                    Color.clear.glassEffect(contrast == .increased ? .regular : .clear, in: shape)
-                } else {
+                // The glass itself is applied to the whole island (see `IslandGlass`); on systems
+                // without Liquid Glass, fall back to a blur.
+                if !SurfaceMaterial.isLiquidGlassAvailable {
                     shape.fill(.ultraThinMaterial)
                 }
             case .frosted:
@@ -148,6 +155,22 @@ struct IslandView: View {
                 .animation(model.motion.open.delay(0.05)),
             removal: .opacity.animation(.easeOut(duration: 0.1))
         )
+    }
+}
+
+/// Clear Liquid Glass behind the island (Regular when Increase Contrast is on): high
+/// transparency, real refraction of the desktop and system rim lighting.
+private struct IslandGlass: ViewModifier {
+    let enabled: Bool
+    let regular: Bool
+    let shape: AnyShape
+
+    func body(content: Content) -> some View {
+        if enabled, #available(macOS 26, *) {
+            content.glassEffect(regular ? .regular : .clear, in: shape)
+        } else {
+            content
+        }
     }
 }
 
