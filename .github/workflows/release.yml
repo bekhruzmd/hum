@@ -23,7 +23,9 @@ jobs:
             -configuration Release \
             -destination 'platform=macOS' \
             -derivedDataPath build/DD \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM=
 
       - name: Build HumSaver (Release)
         run: |
@@ -32,7 +34,14 @@ jobs:
             -configuration Release \
             -destination 'platform=macOS' \
             -derivedDataPath build/DD \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM=
+
+      - name: Verify signatures
+        run: |
+          codesign --verify --deep --strict build/DD/Build/Products/Release/Hum.app
+          codesign -d --entitlements :- build/DD/Build/Products/Release/Hum.app/Contents/PlugIns/HumSafari.appex | grep -q app-sandbox
 
       - name: Package Distribution Bundle
         run: |
