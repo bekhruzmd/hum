@@ -1,8 +1,45 @@
 import SwiftUI
 
-enum IslandPage: Int, CaseIterable {
+enum IslandPage: String, CaseIterable, Identifiable {
     case player
     case lyrics
+    case weather
+    case calendar
+    case timer
+    case notes
+    case tasks
+    case tray
+
+    var id: String { rawValue }
+
+    /// Pages past the music, in swipe order.
+    static let widgets: [IslandPage] = [.weather, .calendar, .timer, .notes, .tasks, .tray]
+
+    var title: String {
+        switch self {
+        case .player: return "Player"
+        case .lyrics: return "Lyrics"
+        case .weather: return "Weather"
+        case .calendar: return "Calendar"
+        case .timer: return "Timer"
+        case .notes: return "Note"
+        case .tasks: return "Tasks"
+        case .tray: return "Tray"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .player: return "music.note"
+        case .lyrics: return "quote.bubble"
+        case .weather: return "cloud.sun"
+        case .calendar: return "calendar"
+        case .timer: return "timer"
+        case .notes: return "note.text"
+        case .tasks: return "checklist"
+        case .tray: return "tray.full"
+        }
+    }
 }
 
 @Observable
@@ -17,6 +54,8 @@ final class IslandModel {
     var page: IslandPage = .player
     /// +1 when moving to a later page, -1 when moving back; drives the slide direction.
     var pageDirection: CGFloat = 1
+    /// A short message shown on the closed island (output switched, timer done…).
+    var notice: IslandNotice?
 }
 
 /// What the island asks its controller to do.
@@ -44,10 +83,12 @@ struct IslandView: View {
     private var nowPlaying: NowPlayingStore { environment.nowPlaying }
 
     var body: some View {
-        if let geometry = model.geometry, let state = nowPlaying.playbackState {
+        if let geometry = model.geometry {
+            let state = nowPlaying.playbackState
             let open = model.isExpanded
             let openSize = geometry.expandedSize(content: model.size.expanded)
-            let size = open ? openSize : geometry.collapsedSize
+            let closedSize = closedSize(geometry: geometry, state: state)
+            let size = open ? openSize : closedSize
             ZStack(alignment: .top) {
                 background(open: open, geometry: geometry)
 
@@ -59,7 +100,7 @@ struct IslandView: View {
                             .transition(revealTransition)
                     } else {
                         IslandClosedContent(environment: environment, model: model, state: state, geometry: geometry)
-                            .frame(width: geometry.collapsedSize.width, height: geometry.collapsedSize.height)
+                            .frame(width: closedSize.width, height: closedSize.height)
                             .transition(.opacity.animation(.easeOut(duration: 0.16).delay(0.1)))
                     }
                 }
@@ -73,7 +114,7 @@ struct IslandView: View {
             // grey that washes out the desktop; light glass shows it bright and true to color.
             .modifier(IslandGlass(
                 enabled: environment.settings.surfaceMaterial.resolved(reduceTransparency: reduceTransparency) == .liquidGlass,
-                regular: contrast == .increased,
+                open: open,
                 shape: shape(open: open, geometry: geometry)
             ))
             .environment(\.colorScheme, .light)
@@ -84,6 +125,17 @@ struct IslandView: View {
             .animation(reduceMotion ? .easeOut(duration: 0.15) : (open ? model.motion.open : model.motion.close), value: open)
             .animation(.spring(response: 0.25, dampingFraction: 1), value: model.isHinting)
         }
+    }
+
+    // MARK: Closed size
+
+    /// Ears beside the notch only when there's something to show in them; a notice widens them.
+    private func closedSize(geometry: IslandGeometry, state: PlaybackState?) -> CGSize {
+        let base = geometry.collapsedSize
+        guard geometry.hasNotch else { return base }
+        if model.notice != nil { return CGSize(width: geometry.notchWidth + 2 * 118, height: base.height) }
+        if state != nil || IslandGlance.hasContent(environment) { return base }
+        return CGSize(width: geometry.notchWidth, height: base.height)
     }
 
     // MARK: Material
@@ -105,9 +157,10 @@ struct IslandView: View {
         let size = model.size
         let height = max(1, geometry.expandedSize(content: size.expanded).height)
         let band = geometry.hasNotch ? geometry.notchHeight : 34
-        // Fade points follow the open layout: band, top padding, artwork row, progress row.
-        let solidEnd = min(0.9, (band + 6 + size.artworkSize * 0.7) / height)
-        let fadeEnd = min(1, max(solidEnd + 0.05, (band + 6 + size.artworkSize + 12 + 16 + 6) / height))
+        // Black only where the island meets the notch, gone a few points below it, so the rest
+        // is the same bare Regular glass as the music bar.
+        let solidEnd = min(0.5, band / height)
+        let fadeEnd = min(0.7, (band + 20) / height)
         ZStack {
             switch material {
             case .liquidGlass:
@@ -158,16 +211,50 @@ struct IslandView: View {
     }
 }
 
-/// Clear Liquid Glass behind the island (Regular when Increase Contrast is on): high
-/// transparency, real refraction of the desktop and system rim lighting.
+/// Regular Liquid Glass on the open island, the same recipe as the music bar: bright,
+/// see-through, with real refraction of the desktop. The closed island gets no glass (an
+/// identity glass keeps the view structure stable), so it stays flat black with no rim and
+/// blends into the notch.
 private struct IslandGlass: ViewModifier {
     let enabled: Bool
-    let regular: Bool
+    let open: Bool
     let shape: AnyShape
 
     func body(content: Content) -> some View {
         if enabled, #available(macOS 26, *) {
-            content.glassEffect(regular ? .regular : .clear, in: shape)
+            content.glassEffect(open ? .regular : .identity, in: shape)
+        } else {
+            content
+        }
+    }
+}
+
+/// The primary transport button sits on its own interactive Liquid Glass disc, which
+/// lights up and flexes under the pointer like system controls.
+private struct IslandControlGlass: ViewModifier {
+    let enabled: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        if enabled, !reduceTransparency, #available(macOS 26, *) {
+            content
+                .environment(\.colorScheme, colorScheme)
+                .glassEffect(.clear.interactive(), in: .circle)
+                .environment(\.colorScheme, .light)
+        } else {
+            content
+        }
+    }
+}
+
+/// Groups the transport row's glass so it renders and morphs as one native container.
+private struct IslandControlGlassGroup<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if #available(macOS 26, *) {
+            GlassEffectContainer(spacing: 20) { content }
         } else {
             content
         }
@@ -193,14 +280,45 @@ private struct IslandReveal: ViewModifier {
 private struct IslandClosedContent: View {
     let environment: AppEnvironment
     let model: IslandModel
-    let state: PlaybackState
+    let state: PlaybackState?
     let geometry: IslandGeometry
 
     var body: some View {
+        Group {
+            if let notice = model.notice {
+                noticeContent(notice)
+            } else if let state {
+                playing(state)
+            } else {
+                IslandGlance(environment: environment, geometry: geometry)
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.9), value: model.notice?.id)
+    }
+
+    private func noticeContent(_ notice: IslandNotice) -> some View {
+        HStack(spacing: 0) {
+            IslandNoticeView(notice: notice)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if geometry.hasNotch { Spacer(minLength: geometry.notchWidth) }
+            if geometry.hasNotch, let detail = notice.detail {
+                Text(detail).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            } else if geometry.hasNotch {
+                Spacer().frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(maxHeight: .infinity)
+        .transition(.opacity)
+    }
+
+    private func playing(_ state: PlaybackState) -> some View {
         let nowPlaying = environment.nowPlaying
         let coverSize = geometry.hasNotch ? max(16, geometry.notchHeight - 12) : 20
         let hint = model.isHinting
-        HStack(spacing: 8) {
+        return HStack(spacing: 8) {
             ArtworkView(image: nowPlaying.artworkImage, size: coverSize, cornerRadius: 5)
                 .scaleEffect(hint ? 1.1 : 1)
             if geometry.hasNotch {
@@ -212,7 +330,9 @@ private struct IslandClosedContent: View {
                     .lineLimit(1)
                 Spacer(minLength: 4)
             }
-            if environment.settings.islandShowsBars {
+            if environment.settings.islandShowsTemperature, let now = environment.weather.now, !environment.settings.islandShowsBars {
+                Text(WeatherStore.format(now.temperature)).font(.system(size: 11, weight: .semibold)).monospacedDigit()
+            } else if environment.settings.islandShowsBars {
                 PlaybackBars(isPlaying: state.isPlaying && environment.renderGate.canAnimate,
                              color: nowPlaying.palette.highlight, barWidth: 2.5, height: 12)
                     .scaleEffect(hint ? 1.12 : 1)
@@ -226,28 +346,79 @@ private struct IslandClosedContent: View {
     }
 }
 
+/// What the closed island shows beside the notch when nothing plays: a running timer on the
+/// left, the temperature on the right.
+struct IslandGlance: View {
+    let environment: AppEnvironment
+    let geometry: IslandGeometry
+
+    @MainActor
+    static func hasContent(_ environment: AppEnvironment) -> Bool {
+        environment.islandTimer.isActive || (environment.settings.islandShowsTemperature && environment.weather.now != nil)
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if environment.islandTimer.isActive {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Label(IslandTimerStore.format(environment.islandTimer.remaining(at: context.date)), systemImage: "timer")
+                        .font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                        .foregroundStyle(.orange)
+                        .labelStyle(.titleOnly)
+                }
+            }
+            Spacer(minLength: geometry.hasNotch ? geometry.notchWidth : 4)
+            if environment.settings.islandShowsTemperature, let now = environment.weather.now {
+                HStack(spacing: 3) {
+                    Image(systemName: WeatherParser.sfSymbol(for: now.symbolCode)).symbolRenderingMode(.multicolor)
+                    Text(WeatherStore.format(now.temperature)).monospacedDigit()
+                }
+                .font(.system(size: 11, weight: .semibold))
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(maxHeight: .infinity)
+    }
+}
+
 // MARK: - Open
 
 private struct IslandOpenContent: View {
     let environment: AppEnvironment
     let model: IslandModel
     let interactions: IslandInteractions
-    let state: PlaybackState
+    let state: PlaybackState?
     let geometry: IslandGeometry
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var showsLyricsPage: Bool { environment.settings.islandShowsLyrics }
+    private var pages: [IslandPage] { environment.islandPages() }
 
     var body: some View {
+        let page = pages.contains(model.page) ? model.page : .player
         VStack(spacing: 0) {
             band
             Group {
-                switch showsLyricsPage ? model.page : .player {
+                switch page {
                 case .player:
-                    IslandPlayerPage(environment: environment, state: state, size: model.size)
-                        .transition(pageTransition)
+                    if let state {
+                        IslandPlayerPage(environment: environment, state: state, size: model.size)
+                            .transition(pageTransition)
+                    } else {
+                        IslandIdlePlayerPage(environment: environment)
+                            .padding(.horizontal, 22).padding(.bottom, 12)
+                            .transition(pageTransition)
+                    }
                 case .lyrics:
-                    IslandLyricsPage(environment: environment, state: state, size: model.size)
+                    if let state {
+                        IslandLyricsPage(environment: environment, state: state, size: model.size)
+                            .transition(pageTransition)
+                    }
+                default:
+                    widget(page)
+                        .padding(.horizontal, 22)
+                        .padding(.top, 4)
+                        .padding(.bottom, 12)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .transition(pageTransition)
                 }
             }
@@ -257,11 +428,24 @@ private struct IslandOpenContent: View {
         }
     }
 
+    @ViewBuilder
+    private func widget(_ page: IslandPage) -> some View {
+        switch page {
+        case .weather: IslandWeatherPage(weather: environment.weather)
+        case .calendar: IslandCalendarPage(calendar: environment.calendar)
+        case .timer: IslandTimerPage(timer: environment.islandTimer)
+        case .notes: IslandNotesPage(jots: environment.jots)
+        case .tasks: IslandTasksPage(jots: environment.jots)
+        case .tray: IslandTrayPage(tray: environment.tray)
+        case .player, .lyrics: EmptyView()
+        }
+    }
+
     /// The strip beside the notch: page dots on the left, expand on the right.
     private var band: some View {
         HStack(spacing: 0) {
-            if showsLyricsPage {
-                IslandPageDots(page: model.page, select: interactions.selectPage)
+            if pages.count > 1 {
+                IslandPageDots(pages: pages, page: model.page, select: interactions.selectPage)
             }
             Spacer(minLength: geometry.hasNotch ? geometry.notchWidth + 16 : 8)
             Button {
@@ -293,12 +477,13 @@ private struct IslandOpenContent: View {
 }
 
 private struct IslandPageDots: View {
+    let pages: [IslandPage]
     let page: IslandPage
     let select: (IslandPage) -> Void
 
     var body: some View {
         HStack(spacing: 5) {
-            ForEach(IslandPage.allCases, id: \.rawValue) { item in
+            ForEach(pages) { item in
                 Button { select(item) } label: {
                     Capsule()
                         .fill(item == page ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
@@ -307,7 +492,8 @@ private struct IslandPageDots: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(item == .player ? "Player" : "Lyrics")
+                .accessibilityLabel(item.title)
+                .help(item.title)
                 .accessibilityAddTraits(item == page ? [.isSelected] : [])
             }
         }
@@ -327,6 +513,9 @@ private struct IslandPlayerPage: View {
             HStack(spacing: 12) {
                 ArtworkView(image: nowPlaying.artworkImage, size: size.artworkSize, cornerRadius: size.artworkSize * 0.2)
                     .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
+                    // Drag the cover out onto the desktop or into another app as a PNG.
+                    .onDrag { ArtworkDrag.provider(for: nowPlaying.artworkImage, title: state.track.title) }
+                    .help("Drag the cover out to keep it")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.track.title)
                         .font(.system(size: size.titleSize, weight: .bold))
@@ -339,6 +528,19 @@ private struct IslandPlayerPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentTransition(.opacity)
                 .accessibilityElement(children: .combine)
+                if let liked = state.isLiked {
+                    Button { nowPlaying.toggleLiked() } label: {
+                        Image(systemName: liked ? "heart.fill" : "heart")
+                            .font(.system(size: size.titleSize - 1, weight: .semibold))
+                            .foregroundStyle(liked ? AnyShapeStyle(Color.pink) : AnyShapeStyle(.secondary))
+                            .contentTransition(.symbolEffect(.replace))
+                            .frame(width: 26, height: 26)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(MusicBarButtonStyle())
+                    .help(liked ? "Unlike" : "Like")
+                    .accessibilityLabel(liked ? "Unlike" : "Like")
+                }
                 if environment.settings.islandShowsBars {
                     PlaybackBars(isPlaying: state.isPlaying && environment.renderGate.canAnimate,
                                  color: .white.opacity(0.85), barWidth: 2.5, height: 16)
@@ -350,18 +552,27 @@ private struct IslandPlayerPage: View {
                 .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
 
             ZStack {
+                IslandControlGlassGroup {
                 HStack(spacing: size == .compact ? 34 : 44) {
                     control("backward.fill", label: "Previous track", size: transport.skip) { nowPlaying.previousTrack() }
                     control(state.isPlaying ? "pause.fill" : "play.fill", label: state.isPlaying ? "Pause" : "Play",
                             size: transport.play) { nowPlaying.playPause() }
+                        .modifier(IslandControlGlass(enabled: environment.settings.surfaceMaterial == .liquidGlass))
                     control("forward.fill", label: "Next track", size: transport.skip) { nowPlaying.nextTrack() }
                 }
+                }
                 HStack {
-                    Spacer()
-                    control("laptopcomputer", label: "Open \(state.track.player.displayName)", size: transport.skip - 4) {
-                        environment.musicBarActions().openPlayer()
+                    if let mode = state.repeatMode {
+                        control(mode == .one ? "repeat.1" : "repeat",
+                                label: mode == .off ? "Repeat" : mode == .all ? "Repeat one song" : "Turn repeat off",
+                                size: transport.skip - 5) { nowPlaying.cycleRepeat() }
+                            .opacity(mode == .off ? 0.5 : 0.95)
                     }
-                    .opacity(0.75)
+                    Spacer()
+                    OutputMenuButton(actions: environment.musicBarActions(),
+                                     currentSymbol: environment.outputs.current?.symbol ?? "hifispeaker",
+                                     size: transport.skip - 5)
+                        .opacity(0.8)
                 }
             }
             .padding(.top, 8)

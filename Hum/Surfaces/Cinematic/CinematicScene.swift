@@ -29,10 +29,16 @@ struct CinematicSceneData {
     var displayEdgeProfiles: [String: DisplayEdgeProfile] = [:]
     var isPlaying = false
     var isShuffling: Bool? = nil
+    var repeatMode: RepeatMode? = nil
+    var isLiked: Bool? = nil
+    /// SF Symbol for the current audio output.
+    var outputSymbol: String = "hifispeaker"
     var statusMessage: String?
     var playbackPosition: (Date) -> TimeInterval = { _ in 0 }
     /// Lyric time (position + offset) at a date.
     var lyricTime: (Date) -> TimeInterval = { _ in 0 }
+    /// The real music's pulse when the app hears it; nil falls back to lyric timing.
+    var livePulse: (Date) -> Double? = { _ in nil }
 }
 
 /// Immersive music artwork with live constellation lyrics and adjustable drifting edge light.
@@ -78,7 +84,8 @@ struct CinematicScene: View {
                         DisplayEdgeGlow(contour: contour, time: reduceMotion ? 0 : Double(time),
                                         intensity: data.edgeGlow, color: data.glowAppearance.color(for: data.palette),
                                         appearance: data.glowAppearance,
-                                        pulse: reduceMotion ? 0 : BeatPulse.value(
+                                        pulse: reduceMotion ? 0 : (data.isPlaying && animate ? data.livePulse(timeline.date) : nil)
+                                            ?? BeatPulse.value(
                                             lines: data.lines, time: data.lyricTime(timeline.date),
                                             isPlaying: data.isPlaying && animate,
                                             followsLyrics: data.glowAppearance.followsLyrics))

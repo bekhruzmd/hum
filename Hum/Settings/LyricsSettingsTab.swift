@@ -8,9 +8,7 @@ struct LyricsSettingsTab: View {
         Form {
             GlassAppearanceSection(settings: settings, title: "Lyrics controls · Liquid Glass")
             Section {
-                Picker("Animation effect", selection: $settings.lyricEffect) {
-                    ForEach(LyricEffectKind.allCases) { Text($0.displayName).tag($0) }
-                }
+                LyricStyleGrid(selection: $settings.lyricEffect)
                 EffectPreview(kind: settings.lyricEffect, palette: palette, alignment: settings.lyricAlignment)
             } header: {
                 Text("Lyric Animation Style")
@@ -95,5 +93,34 @@ struct LabeledSlider: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 48, alignment: .trailing)
         }
+    }
+}
+
+/// The lyric styles as a grid of tiles.
+struct LyricStyleGrid: View {
+    @Binding var selection: LyricEffectKind
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
+            ForEach(LyricEffectKind.allCases) { kind in
+                Button { selection = kind } label: {
+                    VStack(spacing: 6) {
+                        Image(systemName: kind.symbol).font(.system(size: 18, weight: .medium)).frame(height: 22)
+                        Text(kind.displayName).font(.system(size: 11.5, weight: .semibold))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(selection == kind ? AnyShapeStyle(Color.accentColor.opacity(0.22)) : AnyShapeStyle(.quaternary.opacity(0.5)),
+                                in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .strokeBorder(selection == kind ? Color.accentColor : .clear, lineWidth: 1.5))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(kind.displayName)
+                .accessibilityAddTraits(selection == kind ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, 4)
     }
 }

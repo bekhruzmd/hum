@@ -1,3 +1,4 @@
+import SafariServices
 import ServiceManagement
 import SwiftUI
 
@@ -54,6 +55,33 @@ struct GeneralSettingsTab: View {
 
             GlassAppearanceSection(settings: settings)
 
+            Section {
+                Toggle(isOn: $settings.safariVideos) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Show Safari's videos in the island")
+                        Text("Play a video, on YouTube say: it shows in the island with play, pause and seek. Pause it and it steps away.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if settings.safariVideos {
+                    HStack {
+                        Text("Turn on Hum in Safari → Settings → Extensions, and allow it on every website.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Open Safari Extensions") {
+                            SFSafariApplication.showPreferencesForExtension(withIdentifier: "com.yourname.hum.safari") { _ in }
+                        }
+                    }
+                }
+            } header: {
+                Text("Safari")
+            } footer: {
+                Text("Safari only tells Hum which video is playing. Until Hum is signed by a registered developer, turn on Develop → Allow Unsigned Extensions in Safari first.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            UpdatesSection(updater: AppEnvironment.shared.updater)
+
             Section("Startup") {
                 Toggle("Launch Hum automatically at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, enabled in updateLaunchAtLogin(enabled) }
@@ -105,6 +133,44 @@ struct GeneralSettingsTab: View {
         } catch {
             launchAtLogin = SMAppService.mainApp.status == .enabled
             launchAtLoginError = error.localizedDescription
+        }
+    }
+}
+
+/// Version, update check and install.
+struct UpdatesSection: View {
+    @Bindable var updater: Updater
+
+    var body: some View {
+        Section("Updates") {
+            LabeledContent("Version", value: Updater.currentVersion)
+            Toggle("Check for updates every day", isOn: $updater.checksDaily)
+            HStack {
+                status
+                Spacer()
+                switch updater.status {
+                case .available:
+                    Button("Install and Relaunch") { updater.install() }.buttonStyle(.borderedProminent)
+                case .checking, .downloading, .installing:
+                    ProgressView().controlSize(.small)
+                default:
+                    Button("Check Now") { updater.check() }
+                }
+            }
+            Button("What's New") { AppEnvironment.shared.windows.showWhatsNew() }
+        }
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        switch updater.status {
+        case .idle: Text("Hum checks GitHub for new versions.").foregroundStyle(.secondary)
+        case .checking: Text("Checking…").foregroundStyle(.secondary)
+        case .upToDate: Text("Hum is up to date.").foregroundStyle(.secondary)
+        case let .available(version, _): Text("Hum \(version) is available.").fontWeight(.semibold)
+        case .downloading: Text("Downloading…").foregroundStyle(.secondary)
+        case .installing: Text("Installing; Hum opens again in a moment.").foregroundStyle(.secondary)
+        case let .failed(message): Text(message).foregroundStyle(.orange)
         }
     }
 }

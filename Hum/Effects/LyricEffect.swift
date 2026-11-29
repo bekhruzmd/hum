@@ -31,6 +31,14 @@ enum LyricEffectKind: String, CaseIterable, Identifiable, Sendable {
     case typewriter
     case wave
     case constellation
+    case chrome
+    case flyThrough
+    case tunnel
+    case spiral
+    case globe
+    case zoom
+    case waveform
+    case collage
 
     var id: String { rawValue }
 
@@ -42,6 +50,33 @@ enum LyricEffectKind: String, CaseIterable, Identifiable, Sendable {
         case .typewriter: return "Typewriter"
         case .wave: return "Wave"
         case .constellation: return "Constellation"
+        case .chrome: return "Chrome"
+        case .flyThrough: return "Fly-Through"
+        case .tunnel: return "Tunnel"
+        case .spiral: return "Spiral"
+        case .globe: return "Globe"
+        case .zoom: return "Zoom"
+        case .waveform: return "Waveform"
+        case .collage: return "Collage"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .karaokeFill: return "text.line.first.and.arrowtriangle.forward"
+        case .bigWords: return "textformat.size.larger"
+        case .glow: return "sparkle"
+        case .typewriter: return "keyboard"
+        case .wave: return "water.waves"
+        case .constellation: return "star.square.on.square"
+        case .chrome: return "circle.lefthalf.filled"
+        case .flyThrough: return "airplane"
+        case .tunnel: return "circle.circle"
+        case .spiral: return "hurricane"
+        case .globe: return "globe"
+        case .zoom: return "plus.magnifyingglass"
+        case .waveform: return "waveform"
+        case .collage: return "square.on.square.dashed"
         }
     }
 
@@ -74,6 +109,14 @@ struct LyricEffectView: View {
                 case .typewriter: TypewriterEffect().render(context)
                 case .wave: WaveEffect().render(context)
                 case .constellation: ConstellationEffect().render(context)
+                case .chrome: ChromeEffect().render(context)
+                case .flyThrough: FlyThroughEffect().render(context)
+                case .tunnel: TunnelEffect().render(context)
+                case .spiral: SpiralEffect().render(context)
+                case .globe: GlobeEffect().render(context)
+                case .zoom: ZoomEffect().render(context)
+                case .waveform: WaveformEffect().render(context)
+                case .collage: CollageEffect().render(context)
                 }
             }
         }
@@ -116,7 +159,7 @@ struct LiveLyricEffect: View {
     /// Effects too tall for one-row surfaces (island, compact bar) fall back to Karaoke Fill.
     static func singleRow(_ kind: LyricEffectKind) -> LyricEffectKind {
         switch kind {
-        case .bigWords, .constellation: return .karaokeFill
+        case .bigWords, .constellation, .flyThrough, .tunnel, .spiral, .globe, .zoom, .collage: return .karaokeFill
         default: return kind
         }
     }

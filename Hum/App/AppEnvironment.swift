@@ -14,6 +14,14 @@ final class AppEnvironment {
     let hotkeyStore = HotkeyStore()
     let sounds = SoundEngine()
     let islandOutline = IslandOutlineStore()
+    let audio = SystemAudioTap()
+    let outputs = OutputDevices()
+    let weather = WeatherStore()
+    let calendar = CalendarStore()
+    let islandTimer = IslandTimerStore()
+    let jots = JotStore()
+    let tray = TrayStore()
+    let updater = Updater()
     private(set) lazy var windows = WindowManager(environment: self)
     private(set) lazy var island = IslandController(environment: self)
     private(set) lazy var beatGlow = BeatGlowController(environment: self)
@@ -21,6 +29,7 @@ final class AppEnvironment {
     private(set) lazy var ticker = LyricsTicker(environment: self)
     private(set) lazy var screensaverFeed = ScreensaverFeedWriter(environment: self)
     private(set) lazy var idleScreen = IdleScreenController(environment: self)
+    private(set) lazy var lockScreen = LockScreenController(environment: self)
     private(set) lazy var hotkeys = HotkeyManager(store: hotkeyStore) { [weak self] action in
         self?.perform(action)
     }
@@ -74,12 +83,59 @@ final class AppEnvironment {
             displayEdgeProfiles: settings.displayEdgeProfiles,
             isPlaying: state?.isPlaying ?? false,
             isShuffling: state?.isShuffling,
+            repeatMode: state?.repeatMode,
+            isLiked: state?.isLiked,
+            outputSymbol: outputs.current?.symbol ?? "hifispeaker",
             playbackPosition: { state?.interpolatedPosition(at: $0) ?? 0 },
             lyricTime: { [weak self] date in
                 guard let self, let state else { return 0 }
                 return self.lyricTime(state, at: date)
+            },
+            livePulse: { [weak self] date in
+                MainActor.assumeIsolated { self?.liveAudioPulse(at: date) }
             }
         )
+    }
+
+    /// Listens only while something that reacts to it is on screen and music plays.
+    private func updateAudioTap() {
+        let settings = settings
+        let wanted = settings.audioReactive && nowPlaying.isPlaying && renderGate.canAnimate
+            && (settings.beatGlowEnabled || settings.desktopMode == .cinematic || settings.desktopMode == .live
+                || settings.lyricEffect == .waveform)
+        if wanted { audio.start() } else if audio.isRunning { audio.stop() }
+    }
+
+    /// The island's pages in order: the player (a placeholder when nothing plays), lyrics while
+    /// music plays, then the enabled widgets.
+    func islandPages() -> [IslandPage] {
+        let hasMusic = nowPlaying.playbackState != nil
+        var pages: [IslandPage] = [.player]
+        if hasMusic && settings.islandShowsLyrics { pages.append(.lyrics) }
+        pages += IslandPage.widgets.filter(settings.islandWidgets.contains)
+        return pages
+    }
+
+    /// Pulse and bass for live scenes: the real music when heard, else the lyric-timed pulse.
+    func audioLevels(at date: Date) -> (pulse: Double, bass: Double) {
+        if settings.audioReactive, let pulse = audio.meter.pulse(at: date) {
+            return (pulse, min(1, Double(audio.meter.read().bass) * 5))
+        }
+        guard let state = nowPlaying.playbackState, state.isPlaying else { return (0, 0) }
+        let pulse = BeatPulse.value(lines: lyrics.timedLines, time: lyricTime(state, at: date), isPlaying: true)
+        return (pulse, pulse * 0.6)
+    }
+
+    /// The line being sung now, or "".
+    func currentLyric(at date: Date) -> String {
+        guard let state = nowPlaying.playbackState else { return "" }
+        let lines = lyrics.timedLines
+        return lines.activeIndex(at: lyricTime(state, at: date)).map { lines[$0].text } ?? ""
+    }
+
+    /// The live audio pulse, or nil to fall back to the lyric-timed one.
+    func liveAudioPulse(at date: Date) -> Double? {
+        settings.audioReactive ? audio.meter.pulse(at: date) : nil
     }
 
     func musicBarActions() -> MusicBarActions {
@@ -92,7 +148,16 @@ final class AppEnvironment {
                             guard let player = nowPlaying.currentTrack?.player else { return }
                             NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == player.bundleIdentifier }?
                                 .activate(options: [])
-                        }, playerName: nowPlaying.currentTrack?.player.displayName ?? "music player")
+                        }, playerName: nowPlaying.currentTrack?.player.displayName ?? "music player",
+                        cycleRepeat: { [nowPlaying] in nowPlaying.cycleRepeat() },
+                        toggleLike: { [nowPlaying] in nowPlaying.toggleLiked() },
+                        outputs: { [outputs] in
+                            outputs.devices.map { AudioOutputChoice(id: $0.id, name: $0.name, symbol: $0.symbol,
+                                                                    isCurrent: $0.id == outputs.current?.id) }
+                        },
+                        selectOutput: { [outputs] choice in
+                            if let device = outputs.devices.first(where: { $0.id == choice.id }) { outputs.select(device) }
+                        })
     }
 
     func nudgeOffset(by delta: TimeInterval) {
@@ -112,16 +177,46 @@ final class AppEnvironment {
         observeContinuously(self) { env in
             env.lyrics.includeNetEase = env.settings.netEaseLyrics
         }
+        observeContinuously(self) { env in
+            env.nowPlaying.includesBrowserVideo = env.settings.safariVideos
+        }
         renderGate.start()
+        LyricPulse.provider = { [weak self] date in
+            MainActor.assumeIsolated { self?.liveAudioPulse(at: date) }
+        }
+        outputs.start()
+        outputs.onChange = { [weak self] _, new in
+            guard let self else { return }
+            // The listening device follows the output; rebuild it on the new one.
+            if self.audio.isRunning { self.audio.restart() }
+            if let new {
+                self.island.show(IslandNotice(symbol: new.symbol, title: new.name,
+                                              detail: new.isHeadphones ? "Connected" : "Now playing here"))
+            }
+        }
+        islandTimer.onFinish = { [weak self] in
+            self?.island.show(IslandNotice(symbol: "timer", title: "Timer done", detail: nil, tint: .systemOrange), duration: 6)
+        }
+        observeContinuously(self) { env in
+            if env.settings.islandShowsTemperature || env.settings.islandWidgets.contains(.weather) && env.weather.now != nil {
+                env.weather.start()
+            }
+        }
         nowPlaying.start()
         island.start()
         beatGlow.start()
         desktop.start()
         idleScreen.start()
+        lockScreen.start()
+        updater.start()
+        if settings.hasCompletedOnboarding && settings.tourVersion < WhatsNewView.version {
+            windows.showWhatsNew()
+        }
         hotkeys.start()
         ticker.start()
         screensaverFeed.start()
         observeContinuously(self) { env in env.updateSounds() }
+        observeContinuously(self) { env in env.updateAudioTap() }
     }
 
     func perform(_ action: HotkeyAction) {

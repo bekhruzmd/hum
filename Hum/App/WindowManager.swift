@@ -126,6 +126,44 @@ final class WindowManager: NSObject, NSWindowDelegate {
         settingsWindow?.performClose(nil)
     }
 
+    /// Opens Settings on `page` (rebuilding the window if it is already open on another page).
+    func showSettings(page: SettingsPage) {
+        if let window = settingsWindow {
+            let hosting = InteractiveHostingView(rootView: SettingsView(environment: environment, initialPage: page))
+            hosting.sizingOptions = []
+            window.contentView = hosting
+        } else {
+            settingsWindow = makeSettingsWindow(page: page)
+        }
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    // MARK: What's new
+
+    @ObservationIgnored private var whatsNewWindow: NSWindow?
+
+    func showWhatsNew() {
+        if whatsNewWindow == nil {
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: WhatsNewView.size),
+                                  styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+            window.title = "What's New in Hum"
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            let hosting = InteractiveHostingView(rootView: WhatsNewView(environment: environment) { [weak self] in
+                self?.whatsNewWindow?.performClose(nil)
+            })
+            hosting.sizingOptions = []
+            window.contentView = hosting
+            window.center()
+            whatsNewWindow = window
+        }
+        whatsNewWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     func showSettings() {
         let window = settingsWindow ?? makeSettingsWindow()
         settingsWindow = window
@@ -133,7 +171,7 @@ final class WindowManager: NSObject, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    private func makeSettingsWindow() -> NSWindow {
+    private func makeSettingsWindow(page: SettingsPage = .nowPlaying) -> NSWindow {
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: SettingsView.size),
             // The sidebar runs under the transparent title bar, like System Settings.
@@ -148,7 +186,7 @@ final class WindowManager: NSObject, NSWindowDelegate {
         // A bare hosting view with no sizing options: animated previews must never drive the
         // window size (that once made AppKit re-layout every frame until the app quit), and a
         // hosting controller would add the title bar's height on top of the page.
-        let hosting = InteractiveHostingView(rootView: SettingsView(environment: environment))
+        let hosting = InteractiveHostingView(rootView: SettingsView(environment: environment, initialPage: page))
         hosting.sizingOptions = []
         window.contentView = hosting
         window.isReleasedWhenClosed = false
@@ -254,6 +292,13 @@ final class WindowManager: NSObject, NSWindowDelegate {
             environment.settings.hasCompletedOnboarding = true
             onboardingWindow?.contentView = nil
             onboardingWindow = nil
+            if environment.settings.tourVersion < WhatsNewView.version {
+                DispatchQueue.main.async { [weak self] in self?.showWhatsNew() }
+            }
+        } else if window === whatsNewWindow {
+            environment.settings.tourVersion = WhatsNewView.version
+            whatsNewWindow?.contentView = nil
+            whatsNewWindow = nil
         } else if window === settingsWindow {
             // Drop the SwiftUI content so the live effect preview stops drawing; it is rebuilt
             // the next time Settings opens.

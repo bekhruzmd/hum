@@ -33,6 +33,8 @@ final class NowPlayingStore {
     @ObservationIgnored private let sources: [any PlaybackSource]
     @ObservationIgnored private let artworkLoader: ArtworkLoader
     @ObservationIgnored private var pollTask: Task<Void, Never>?
+    /// Follow videos playing in Safari (needs Hum's Safari extension turned on).
+    @ObservationIgnored var includesBrowserVideo = true
     @ObservationIgnored private var artworkTask: Task<Void, Never>?
     @ObservationIgnored private var activeSourceID: PlayerApp?
     @ObservationIgnored private var refreshGeneration: UInt64 = 0
@@ -40,7 +42,7 @@ final class NowPlayingStore {
     @ObservationIgnored private var suppressPollUntil: Date = .distantPast
 
     init(
-        sources: [any PlaybackSource] = [SpotifySource(), MusicSource()],
+        sources: [any PlaybackSource] = [SpotifySource(), MusicSource(), BrowserVideoSource()],
         artworkLoader: ArtworkLoader = ArtworkLoader()
     ) {
         self.sources = sources
@@ -76,7 +78,8 @@ final class NowPlayingStore {
     func refresh() async {
         refreshGeneration &+= 1
         let generation = refreshGeneration
-        let result = await Self.readBest(from: sources, preferred: preferredPlayer)
+        let active = includesBrowserVideo ? sources : sources.filter { $0.id != .safari }
+        let result = await Self.readBest(from: active, preferred: preferredPlayer)
         guard !Task.isCancelled, generation == refreshGeneration, Date() >= suppressPollUntil else { return }
         apply(result)
     }
@@ -163,8 +166,25 @@ final class NowPlayingStore {
         sources.first { $0.id == activeSourceID }
     }
 
+    /// Nothing playing: asks the preferred (or already running) player to play. This may open
+    /// the player, which is what the user asked for by pressing Play.
+    func startPlayback() {
+        let running = NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)
+        let player: PlayerApp
+        switch preferredPlayer {
+        case .spotify: player = .spotify
+        case .appleMusic: player = .appleMusic
+        case .auto: player = running.contains(PlayerApp.spotify.bundleIdentifier) ? .spotify : .appleMusic
+        }
+        Task {
+            _ = try? await AppleScriptRunner.shared.execute("tell application id \"\(player.bundleIdentifier)\" to play")
+            try? await Task.sleep(for: .milliseconds(600))
+            await refresh()
+        }
+    }
+
     func playPause() {
-        guard let source = activeSource, let state = playbackState else { return }
+        guard let source = activeSource, let state = playbackState else { startPlayback(); return }
         let position = state.interpolatedPosition()
         setOptimistic(state.with(position: position, isPlaying: !state.isPlaying))
         Task { await source.playPause() }
@@ -174,6 +194,20 @@ final class NowPlayingStore {
         guard let source = activeSource, let state = playbackState, let shuffling = state.isShuffling else { return }
         setOptimistic(state.with(position: state.interpolatedPosition(), isShuffling: !shuffling))
         Task { await source.setShuffle(!shuffling) }
+    }
+
+    func cycleRepeat() {
+        guard let source = activeSource, let state = playbackState, let mode = state.repeatMode else { return }
+        var next = mode.next
+        if next == .one && !source.canRepeatOne { next = .off }
+        setOptimistic(state.with(position: state.interpolatedPosition(), repeatMode: next))
+        Task { await source.setRepeat(next) }
+    }
+
+    func toggleLiked() {
+        guard let source = activeSource, let state = playbackState, let liked = state.isLiked else { return }
+        setOptimistic(state.with(position: state.interpolatedPosition(), isLiked: !liked))
+        Task { await source.setLiked(!liked) }
     }
 
     func nextTrack() {

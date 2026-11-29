@@ -17,7 +17,19 @@ struct MusicSource: ScriptedSource {
     try
         set shuffleValue to shuffle enabled as string
     end try
-    return pState & sep & (name of t) & sep & (artist of t) & sep & (album of t) & sep & (duration of t) & sep & player position & sep & "" & sep & shuffleValue
+    set repeatValue to ""
+    try
+        set repeatValue to song repeat as string
+    end try
+    set likedValue to ""
+    try
+        set likedValue to favorited of t as string
+    on error
+        try
+            set likedValue to loved of t as string
+        end try
+    end try
+    return pState & sep & (name of t) & sep & (artist of t) & sep & (album of t) & sep & (duration of t) & sep & player position & sep & "" & sep & shuffleValue & sep & repeatValue & sep & likedValue
     """
 
     private let artworkScriptBody = """

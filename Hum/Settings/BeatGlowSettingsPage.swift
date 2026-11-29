@@ -16,6 +16,8 @@ struct BeatGlowSettingsPage: View {
                 }
             }
 
+            AudioListeningSection(environment: environment)
+
             Section("Color") {
                 Picker("Color", selection: appearance.colorMode) {
                     ForEach(GlowColorMode.allCases) { Text($0.displayName).tag($0) }
@@ -114,6 +116,59 @@ struct GlowPreview: View {
         .overlay(alignment: .bottom) {
             Text("Sample rhythm · 116 BPM")
                 .font(.caption2).foregroundStyle(.secondary).padding(6)
+        }
+    }
+}
+
+/// Whether the light follows the real music, with the permission state and a fix.
+struct AudioListeningSection: View {
+    let environment: AppEnvironment
+
+    var body: some View {
+        @Bindable var settings = environment.settings
+        Section {
+            Toggle(isOn: $settings.audioReactive) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Listen to the music")
+                    Text("Flares on the real beat and swells with the bass. Hum only measures loudness; nothing is recorded.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if settings.audioReactive {
+                status
+            }
+        } header: {
+            Text("Beat")
+        }
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        switch environment.audio.status {
+        case .listening:
+            Label("Listening", systemImage: "waveform").foregroundStyle(.secondary)
+        case .off:
+            Label("Starts when music plays", systemImage: "waveform.slash").foregroundStyle(.secondary)
+        case .cannotHear:
+            HStack {
+                Label("Hum can't hear your music", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                Spacer()
+                Button("Open Privacy Settings") { SystemAudioTap.openPrivacySettings() }
+                Button("Try Again") { environment.audio.restart() }
+            }
+            Text("Allow Hum under Screen & System Audio Recording → System Audio Recording Only. Until then the light follows the lyrics.")
+                .font(.caption).foregroundStyle(.secondary)
+        case .unsupported:
+            Text("Needs macOS 14.2 or later; the light follows the lyrics instead.")
+                .font(.caption).foregroundStyle(.secondary)
+        case let .failed(message):
+            HStack {
+                Label("Couldn't listen: \(message)", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Try Again") { environment.audio.restart() }
+            }
         }
     }
 }

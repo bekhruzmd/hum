@@ -4,6 +4,7 @@ enum DesktopMode: String, CaseIterable, Identifiable {
     case off
     case lyrics
     case cinematic
+    case live
 
     var id: String { rawValue }
 
@@ -12,6 +13,7 @@ enum DesktopMode: String, CaseIterable, Identifiable {
         case .off: return "Off"
         case .lyrics: return "Lyrics"
         case .cinematic: return "Cinematic"
+        case .live: return "Live"
         }
     }
 }
@@ -55,6 +57,11 @@ struct DesktopView: View {
                 DesktopLyricsView(environment: environment, animate: animate, size: proxy.size)
             case .cinematic:
                 CinematicScene(data: environment.cinematicData(wrapsIsland: true), animate: animate)
+            case .live:
+                LiveSceneView(scene: settings.liveScene, artwork: nowPlaying.artworkImage, palette: nowPlaying.palette,
+                              animate: animate && nowPlaying.isPlaying,
+                              levels: { environment.audioLevels(at: $0) },
+                              lyric: settings.liveSceneLyrics ? { environment.currentLyric(at: $0) } : nil)
             }
         }
         .ignoresSafeArea()

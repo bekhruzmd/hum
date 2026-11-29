@@ -44,7 +44,34 @@ struct IslandSettingsPage: View {
                 }
                 .pickerStyle(.segmented)
                 Toggle("Lyrics page", isOn: $settings.islandShowsLyrics)
+                Picker("Without a notch", selection: $settings.islandClassicPill) {
+                    Text("Floating under the menu bar").tag(false)
+                    Text("Classic: in the menu bar").tag(true)
+                }
                 Toggle("Visualizer bars when closed", isOn: $settings.islandShowsBars)
+            }
+            .disabled(!settings.islandEnabled)
+
+            Section {
+                ForEach(IslandPage.widgets) { page in
+                    Toggle(isOn: Binding(
+                        get: { settings.islandWidgets.contains(page) },
+                        set: { on in
+                            if on { settings.islandWidgets.insert(page) } else { settings.islandWidgets.remove(page) }
+                        }
+                    )) {
+                        Label(page.title, systemImage: page.symbol)
+                    }
+                }
+                Toggle("Keep the island when nothing plays", isOn: $settings.islandShowsWhenIdle)
+                Toggle("Temperature beside the notch", isOn: $settings.islandShowsTemperature)
+                Toggle("Brief notices (audio output, timer, files)", isOn: $settings.islandNotices)
+                IslandCityField(weather: AppEnvironment.shared.weather)
+            } header: {
+                Text("Pages")
+            } footer: {
+                Text("Open the island and swipe sideways with two fingers to go past the music. Drag files onto the notch to drop them in the Tray.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             .disabled(!settings.islandEnabled)
 
@@ -91,20 +118,19 @@ struct IslandPreview: View {
             ZStack(alignment: .top) {
                 let shape = IslandShape(shoulder: (open ? 10 : 7) * scale, bottomRadius: (open ? 26 : 11) * scale)
                 ZStack {
-                    // Same recipe as the real island: Clear glass, black through the title row,
-                    // fading into nearly bare glass.
+                    // Same recipe as the real island: Regular glass, black only at the notch band.
                     if material == .liquidGlass, #available(macOS 26, *) {
                         // Real (nearly invisible) content: glass on an empty view draws nothing.
-                        shape.fill(Color.black.opacity(0.001)).glassEffect(.clear, in: shape)
+                        shape.fill(Color.black.opacity(0.001)).glassEffect(.regular, in: shape)
                     } else if material == .solid {
                         shape.fill(Color(white: 0.06))
                     } else {
                         shape.fill(.ultraThinMaterial)
                     }
                     if material != .solid {
-                        let band = notch.height * scale, art = size.artworkSize * scale
-                        let solidEnd = min(0.9, (band + 4 + art * 0.7) / expanded.height)
-                        let fadeEnd = min(1, max(solidEnd + 0.05, (band + 4 + art + 16) / expanded.height))
+                        let band = notch.height * scale
+                        let solidEnd = min(0.5, band / expanded.height)
+                        let fadeEnd = min(0.7, (band + 20 * scale) / expanded.height)
                         shape.fill(LinearGradient(stops: [
                             .init(color: .black, location: 0),
                             .init(color: .black, location: solidEnd),
@@ -214,5 +240,18 @@ struct MaterialPicker: View {
             Text("Reduce Transparency is on, so surfaces are drawn solid.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+    }
+}
+
+/// A typed city for the weather, instead of Location.
+private struct IslandCityField: View {
+    @Bindable var weather: WeatherStore
+    @State private var draft = ""
+
+    var body: some View {
+        TextField("Weather city", text: $draft, prompt: Text("Uses your location"))
+            .onAppear { draft = weather.city }
+            .onSubmit { weather.city = draft }
+            .help("Leave empty to use Location. Press Return to save.")
     }
 }

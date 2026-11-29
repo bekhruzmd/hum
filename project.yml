@@ -27,14 +27,50 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Hum/Hum.entitlements
         INFOPLIST_FILE: Hum/Info.plist
         GENERATE_INFOPLIST_FILE: NO
-        MARKETING_VERSION: "0.1.1"
-        CURRENT_PROJECT_VERSION: "10"
+        MARKETING_VERSION: "0.2.0"
+        CURRENT_PROJECT_VERSION: "11"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - target: HumSaver
         embed: true
         copy:
           destination: resources
+      - target: HumSafari
+        embed: true
+
+  # Safari Web Extension: tells Hum which video plays in Safari.
+  HumSafari:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: HumSafari
+        excludes:
+          - "Info.plist"
+          - "HumSafari.entitlements"
+          - "Resources/**"
+      - Hum/Playback/BrowserVideoBridge.swift
+      - path: HumSafari/Resources/manifest.json
+        buildPhase: resources
+      - path: HumSafari/Resources/background.js
+        buildPhase: resources
+      - path: HumSafari/Resources/content.js
+        buildPhase: resources
+      - path: HumSafari/Resources/icon-128.png
+        buildPhase: resources
+      - path: HumSafari/Resources/_locales
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: HumSafari
+        PRODUCT_BUNDLE_IDENTIFIER: com.yourname.hum.safari
+        INFOPLIST_FILE: HumSafari/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: HumSafari/HumSafari.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        SKIP_INSTALL: YES
+        MARKETING_VERSION: "0.2.0"
+        CURRENT_PROJECT_VERSION: "11"
 
   # The Hum screensaver. Shares the scene and effect code with the app; it gets now-playing
   # data from a feed file the app writes (see ScreensaverFeed).
@@ -70,8 +106,8 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_HARDENED_RUNTIME: YES
         SKIP_INSTALL: YES
-        MARKETING_VERSION: "0.1.1"
-        CURRENT_PROJECT_VERSION: "10"
+        MARKETING_VERSION: "0.2.0"
+        CURRENT_PROJECT_VERSION: "11"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
   HumTests:

@@ -44,6 +44,28 @@ extension ScriptedSource {
         await command("set \(property) to \(enabled ? "true" : "false")")
     }
 
+    var canRepeatOne: Bool { id == .appleMusic }
+
+    func setRepeat(_ mode: RepeatMode) async {
+        if id == .spotify {
+            await command("set repeating to \(mode == .off ? "false" : "true")")
+        } else {
+            await command("set song repeat to \(mode.rawValue)")
+        }
+    }
+
+    func setLiked(_ liked: Bool) async {
+        guard id == .appleMusic else { return }
+        let value = liked ? "true" : "false"
+        await command("""
+        try
+            set favorited of current track to \(value)
+        on error
+            set loved of current track to \(value)
+        end try
+        """)
+    }
+
     func command(_ verb: String) async {
         guard isRunning else { return }
         _ = try? await runner.execute(guarded(verb))

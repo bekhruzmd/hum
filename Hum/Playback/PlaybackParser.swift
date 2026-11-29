@@ -2,7 +2,7 @@ import Foundation
 
 /// Parses the field-joined string returned by the player scripts.
 ///
-/// Fields: state, title, artist, album, duration, position, [artwork url], [shuffle].
+/// Fields: state, title, artist, album, duration, position, [artwork url], [shuffle], [repeat], [liked].
 /// Joined by ASCII 31 (unit separator) so titles containing commas, tabs or pipes survive.
 enum PlaybackParser {
     static let fieldSeparator = "\u{001F}"
@@ -34,7 +34,9 @@ enum PlaybackParser {
             position: max(0, parseDouble(fields[5]) ?? 0),
             isPlaying: trimmed(fields[0]).lowercased() == "playing",
             fetchedAt: now,
-            isShuffling: fields.count > 7 ? Bool(trimmed(fields[7]).lowercased()) : nil
+            isShuffling: fields.count > 7 ? Bool(trimmed(fields[7]).lowercased()) : nil,
+            repeatMode: fields.count > 8 ? RepeatMode(rawValue: trimmed(fields[8]).lowercased()) : nil,
+            isLiked: fields.count > 9 ? Bool(trimmed(fields[9]).lowercased()) : nil
         )
     }
 

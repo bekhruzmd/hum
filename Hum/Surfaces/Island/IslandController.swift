@@ -56,7 +56,10 @@ final class IslandController {
         observeContinuously(self) { controller in
             controller.model.motion = controller.environment.settings.islandMotion
             controller.model.size = controller.environment.settings.islandSize
-            if !controller.environment.settings.islandShowsLyrics { controller.model.page = .player }
+            if controller.model.geometry.map({ !$0.hasNotch && $0.classic != controller.environment.settings.islandClassicPill }) == true {
+                controller.rebuild()
+            }
+            if !controller.environment.islandPages().contains(controller.model.page) { controller.model.page = .player }
         }
         observeContinuously(self) { controller in
             controller.trackMaybeChanged(controller.environment.nowPlaying.currentTrack)
@@ -72,13 +75,14 @@ final class IslandController {
     private func rebuild() {
         guard let screen = Self.targetScreen() else { return }
         let menuBar = screen.frame.maxY - screen.visibleFrame.maxY
-        let geometry = IslandGeometry.make(
+        var geometry = IslandGeometry.make(
             screenFrame: screen.frame,
             safeAreaTop: screen.safeAreaInsets.top,
             leftArea: screen.auxiliaryTopLeftArea,
             rightArea: screen.auxiliaryTopRightArea,
             menuBarHeight: menuBar > 0 ? menuBar : 24
         )
+        geometry.classic = environment.settings.islandClassicPill
         model.geometry = geometry
         shownCutout = IslandOutlineStore.cutout(for: geometry, on: screen)
         if panel?.isVisible == true { environment.islandOutline.update(shownCutout) }
@@ -104,8 +108,10 @@ final class IslandController {
 
     private func updateVisibility() {
         let settings = environment.settings
-        let shouldShow = settings.islandEnabled && environment.nowPlaying.playbackState != nil
-            && environment.renderGate.canAnimate
+        let notched = Self.targetScreen().map { $0.safeAreaInsets.top > 0 } ?? false
+        let hasReason = environment.nowPlaying.playbackState != nil || model.notice != nil
+            || environment.islandTimer.isActive || (settings.islandShowsWhenIdle && notched)
+        let shouldShow = settings.islandEnabled && hasReason && environment.renderGate.canAnimate
         let showsOverFullScreen = settings.islandShowsOverFullScreen
 
         guard shouldShow else {
@@ -167,6 +173,7 @@ final class IslandController {
             .contains(NSEvent.mouseLocation)
         if panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
         if inside != isHovering { setHovering(inside) }
+        if inside { fileDragMaybeArrived() }
         if inside && pointerPoll == nil {
             pointerPoll = Task { [weak self] in
                 while !Task.isCancelled {
@@ -180,6 +187,24 @@ final class IslandController {
                 }
             }
         }
+    }
+
+    /// Files dragged to the notch open the island on the Tray, ready for the drop.
+    @ObservationIgnored private var lastDragChange = -1
+
+    private func fileDragMaybeArrived() {
+        guard NSEvent.pressedMouseButtons & 1 == 1, environment.settings.islandWidgets.contains(.tray) else { return }
+        let pasteboard = NSPasteboard(name: .drag)
+        guard pasteboard.changeCount != lastDragChange,
+              pasteboard.types?.contains(.fileURL) == true else { return }
+        lastDragChange = pasteboard.changeCount
+        select(.tray)
+        expand(haptic: true)
+    }
+
+    /// Typing in a note or task keeps the island open even if the pointer drifts away.
+    private var isEditingText: Bool {
+        panel?.isKeyWindow == true && panel?.firstResponder is NSTextView
     }
 
     // MARK: Open / close
@@ -206,7 +231,7 @@ final class IslandController {
             guard model.isExpanded else { return }
             closeTask = Task { [weak self] in
                 try? await Task.sleep(for: Self.closeDelay)
-                guard let self, !Task.isCancelled, !self.isHovering else { return }
+                guard let self, !Task.isCancelled, !self.isHovering, !self.isEditingText else { return }
                 self.collapse()
             }
         }
@@ -235,8 +260,39 @@ final class IslandController {
 
     private func select(_ page: IslandPage) {
         guard page != model.page else { return }
-        model.pageDirection = page.rawValue > model.page.rawValue ? 1 : -1
+        let pages = environment.islandPages()
+        let from = pages.firstIndex(of: model.page) ?? 0
+        let to = pages.firstIndex(of: page) ?? 0
+        model.pageDirection = to >= from ? 1 : -1
         model.page = page
+    }
+
+    /// The next or previous page, stopping at the ends.
+    private func step(_ delta: Int) {
+        let pages = environment.islandPages()
+        guard let index = pages.firstIndex(of: model.page) else { select(.player); return }
+        let next = index + delta
+        guard pages.indices.contains(next) else { return }
+        select(pages[next])
+    }
+
+    // MARK: Notices
+
+    @ObservationIgnored private var noticeTask: Task<Void, Never>?
+
+    /// Shows a short message on the closed island for a moment.
+    func show(_ notice: IslandNotice, duration: TimeInterval = 2.6) {
+        guard environment.settings.islandEnabled, environment.settings.islandNotices, !model.isExpanded else { return }
+        noticeTask?.cancel()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) { model.notice = notice }
+        if environment.settings.islandHaptics {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        }
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(duration))
+            guard let self, !Task.isCancelled else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 1)) { self.model.notice = nil }
+        }
     }
 
     // MARK: Peek
@@ -288,11 +344,11 @@ final class IslandController {
             } else if vertical && model.isExpanded && scrollY < -Self.scrollThreshold {
                 scrollHandled = true
                 collapse()
-            } else if !vertical && model.isExpanded && environment.settings.islandShowsLyrics
+            } else if !vertical && model.isExpanded && environment.islandPages().count > 1
                         && abs(scrollX) > Self.pageSwipeThreshold {
                 scrollHandled = true
                 // Fingers moving left reveal the next page, like a carousel.
-                select(scrollX < 0 ? .lyrics : .player)
+                step(scrollX < 0 ? 1 : -1)
             }
         }
         if event.phase == .ended || event.phase == .cancelled {

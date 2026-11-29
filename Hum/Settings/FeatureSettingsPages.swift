@@ -108,6 +108,10 @@ struct DesktopSettingsPage: View {
                         ForEach(DesktopLyricsBackground.allCases) { Text($0.displayName).tag($0) }
                     }
                 }
+                if settings.desktopMode == .live {
+                    LiveScenePicker(selection: $settings.liveScene)
+                    Toggle("Show the line being sung", isOn: $settings.liveSceneLyrics)
+                }
             } footer: {
                 Text("Draws on every display, above your wallpaper and below your desktop icons. It never takes clicks, and pauses when covered, locked, or in Low Power Mode.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -141,5 +145,40 @@ struct SoundSettingsPage: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+/// A grid of live scenes, each a small moving preview. Point at one to see it move.
+struct LiveScenePicker: View {
+    @Binding var selection: LiveScene
+    @State private var hovered: LiveScene?
+
+    var body: some View {
+        let environment = AppEnvironment.shared
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+            ForEach(LiveScene.allCases) { scene in
+                Button { selection = scene } label: {
+                    VStack(alignment: .leading, spacing: 5) {
+                        LiveSceneView(scene: scene, artwork: environment.nowPlaying.artworkImage,
+                                      palette: environment.nowPlaying.palette,
+                                      animate: hovered == scene || selection == scene,
+                                      levels: { environment.audioLevels(at: $0) })
+                            .frame(height: 86)
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .strokeBorder(selection == scene ? Color.accentColor : .white.opacity(0.1),
+                                              lineWidth: selection == scene ? 2.5 : 1))
+                        Text(scene.title).font(.system(size: 12, weight: .semibold))
+                        Text(scene.caption).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .onHover { hovered = $0 ? scene : (hovered == scene ? nil : hovered) }
+                .accessibilityLabel(scene.title)
+                .accessibilityAddTraits(selection == scene ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, 4)
     }
 }

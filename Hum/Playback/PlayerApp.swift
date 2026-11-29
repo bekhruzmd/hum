@@ -4,11 +4,14 @@ import Foundation
 enum PlayerApp: String, Sendable, Codable, CaseIterable, Hashable {
     case spotify
     case appleMusic
+    /// A video playing in Safari (through Hum's Safari extension).
+    case safari
 
     var displayName: String {
         switch self {
         case .spotify: return "Spotify"
         case .appleMusic: return "Music"
+        case .safari: return "Safari"
         }
     }
 
@@ -17,6 +20,7 @@ enum PlayerApp: String, Sendable, Codable, CaseIterable, Hashable {
         switch self {
         case .spotify: return "Spotify"
         case .appleMusic: return "Music"
+        case .safari: return "Safari"
         }
     }
 
@@ -24,6 +28,7 @@ enum PlayerApp: String, Sendable, Codable, CaseIterable, Hashable {
         switch self {
         case .spotify: return "com.spotify.client"
         case .appleMusic: return "com.apple.Music"
+        case .safari: return "com.apple.Safari"
         }
     }
 }
@@ -47,8 +52,9 @@ enum PreferredPlayer: String, CaseIterable, Identifiable, Sendable {
     func allows(_ app: PlayerApp) -> Bool {
         switch self {
         case .auto: return true
-        case .spotify: return app == .spotify
-        case .appleMusic: return app == .appleMusic
+        // Videos in Safari show whichever music player is preferred.
+        case .spotify: return app == .spotify || app == .safari
+        case .appleMusic: return app == .appleMusic || app == .safari
         }
     }
 }

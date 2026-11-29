@@ -17,7 +17,17 @@ struct SpotifySource: ScriptedSource {
     try
         if shuffling enabled then set shuffleValue to shuffling as string
     end try
-    return pState & sep & (name of t) & sep & (artist of t) & sep & (album of t) & sep & (duration of t) & sep & player position & sep & (artwork url of t) & sep & shuffleValue
+    set repeatValue to ""
+    try
+        if repeating enabled then
+            if repeating then
+                set repeatValue to "all"
+            else
+                set repeatValue to "off"
+            end if
+        end if
+    end try
+    return pState & sep & (name of t) & sep & (artist of t) & sep & (album of t) & sep & (duration of t) & sep & player position & sep & (artwork url of t) & sep & shuffleValue & sep & repeatValue & sep & ""
     """
 
     /// Spotify exposes artwork as a URL, loaded by `ArtworkLoader`.

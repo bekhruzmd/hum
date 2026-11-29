@@ -110,7 +110,8 @@ struct BeatGlowView: View {
                     intensity: settings.beatGlowIntensity,
                     color: appearance.color(for: nowPlaying.palette),
                     appearance: appearance,
-                    pulse: BeatPulse.value(lines: lines, time: lyricTime, isPlaying: animate,
+                    pulse: (animate ? environment.liveAudioPulse(at: timeline.date) : nil)
+                        ?? BeatPulse.value(lines: lines, time: lyricTime, isPlaying: animate,
                                            followsLyrics: appearance.followsLyrics)
                 )
             }

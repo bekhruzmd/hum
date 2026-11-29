@@ -24,8 +24,15 @@ protocol PlaybackSource: Sendable {
     func previousTrack() async
     func seek(to position: TimeInterval) async
     func setShuffle(_ enabled: Bool) async
+    func setRepeat(_ mode: RepeatMode) async
+    func setLiked(_ liked: Bool) async
+    /// Whether the player can repeat a single song (Spotify's script can't).
+    var canRepeatOne: Bool { get }
 }
 
 extension PlaybackSource {
     func setShuffle(_ enabled: Bool) async {}
+    func setRepeat(_ mode: RepeatMode) async {}
+    func setLiked(_ liked: Bool) async {}
+    var canRepeatOne: Bool { false }
 }

@@ -38,6 +38,16 @@ struct ScreenSaverSettingsPage: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
+            Section {
+                FeatureToggleRow(title: "On the lock screen",
+                                 caption: "Lock your Mac while music plays: the player and the line being sung wait over the lock screen",
+                                 isOn: $settings.lockScreenPlayer)
+                    .disabled(!LockScreenController.isSupported)
+                if !LockScreenController.isSupported {
+                    Text("This version of macOS doesn't allow it.").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+
             Section("Idle scene") {
                 Picker("Start", selection: $settings.idleMinutes) {
                     ForEach(Self.idleChoices, id: \.self) { minutes in

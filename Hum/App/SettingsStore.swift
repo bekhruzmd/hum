@@ -45,10 +45,31 @@ final class SettingsStore {
     var islandSize: IslandSize { didSet { defaults.set(islandSize.rawValue, forKey: "islandSize") } }
     var islandShowsBars: Bool { didSet { defaults.set(islandShowsBars, forKey: "islandShowsBars") } }
     var islandHaptics: Bool { didSet { defaults.set(islandHaptics, forKey: "islandHaptics") } }
+    /// Widget pages past the music, in `IslandPage.widgets` order.
+    var islandWidgets: Set<IslandPage> { didSet { defaults.set(islandWidgets.map(\.rawValue).sorted(), forKey: "islandWidgets") } }
+    /// Keep the island around the notch when nothing plays, for its widgets.
+    var islandShowsWhenIdle: Bool { didSet { defaults.set(islandShowsWhenIdle, forKey: "islandShowsWhenIdle") } }
+    /// The temperature beside the notch on the closed island.
+    var islandShowsTemperature: Bool { didSet { defaults.set(islandShowsTemperature, forKey: "islandShowsTemperature") } }
+    /// Brief notices in the island: output changes, timer done, files kept.
+    var islandNotices: Bool { didSet { defaults.set(islandNotices, forKey: "islandNotices") } }
     var islandPeekDuration: Double { didSet { defaults.set(islandPeekDuration, forKey: "islandPeekDuration") } }
 
     // Beat Glow (edge light over everything while music plays)
     var beatGlowEnabled: Bool { didSet { defaults.set(beatGlowEnabled, forKey: "beatGlowEnabled") } }
+    /// Light and scenes follow the real music (system audio tap) instead of the lyric timing.
+    var audioReactive: Bool { didSet { defaults.set(audioReactive, forKey: "audioReactive") } }
+    /// The player and the sung line over the lock screen while music plays.
+    var lockScreenPlayer: Bool { didSet { defaults.set(lockScreenPlayer, forKey: "lockScreenPlayer") } }
+    /// Show videos playing in Safari (through the Safari extension).
+    var safariVideos: Bool { didSet { defaults.set(safariVideos, forKey: "safariVideos") } }
+    var liveScene: LiveScene { didSet { defaults.set(liveScene.rawValue, forKey: "liveScene") } }
+    /// Displays without a notch: the island as a pill in the menu bar (Classic) or floating below it.
+    var islandClassicPill: Bool { didSet { defaults.set(islandClassicPill, forKey: "islandClassicPill") } }
+    /// The version of the "what's new" tour last shown.
+    var tourVersion: Int { didSet { defaults.set(tourVersion, forKey: "tourVersion") } }
+    /// The line being sung over the live scene.
+    var liveSceneLyrics: Bool { didSet { defaults.set(liveSceneLyrics, forKey: "liveSceneLyrics") } }
     var beatGlowIntensity: Double { didSet { defaults.set(beatGlowIntensity, forKey: "beatGlowIntensity") } }
     var glowAppearance: GlowAppearance {
         didSet { if let data = try? JSONEncoder().encode(glowAppearance) { defaults.set(data, forKey: "glowAppearance") } }
@@ -114,8 +135,20 @@ final class SettingsStore {
         islandSize = IslandSize(rawValue: defaults.string(forKey: "islandSize") ?? "") ?? .regular
         islandShowsBars = defaults.object(forKey: "islandShowsBars") as? Bool ?? true
         islandHaptics = defaults.object(forKey: "islandHaptics") as? Bool ?? true
+        islandWidgets = (defaults.array(forKey: "islandWidgets") as? [String]).map { Set($0.compactMap(IslandPage.init(rawValue:))) }
+            ?? Set(IslandPage.widgets)
+        islandShowsWhenIdle = defaults.object(forKey: "islandShowsWhenIdle") as? Bool ?? true
+        islandShowsTemperature = defaults.bool(forKey: "islandShowsTemperature")
+        islandNotices = defaults.object(forKey: "islandNotices") as? Bool ?? true
         islandPeekDuration = defaults.object(forKey: "islandPeekDuration") as? Double ?? 3
         beatGlowEnabled = defaults.bool(forKey: "beatGlowEnabled")
+        audioReactive = defaults.object(forKey: "audioReactive") as? Bool ?? true
+        lockScreenPlayer = defaults.object(forKey: "lockScreenPlayer") as? Bool ?? true
+        safariVideos = defaults.object(forKey: "safariVideos") as? Bool ?? true
+        liveScene = LiveScene(rawValue: defaults.string(forKey: "liveScene") ?? "") ?? .kaleidoscope
+        islandClassicPill = defaults.bool(forKey: "islandClassicPill")
+        tourVersion = defaults.integer(forKey: "tourVersion")
+        liveSceneLyrics = defaults.object(forKey: "liveSceneLyrics") as? Bool ?? true
         beatGlowIntensity = CinematicGlow.clamped(defaults.object(forKey: "beatGlowIntensity") as? Double ?? 1)
         glowAppearance = defaults.data(forKey: "glowAppearance")
             .flatMap { try? JSONDecoder().decode(GlowAppearance.self, from: $0) } ?? .default

@@ -9,6 +9,67 @@ struct MusicBarActions {
     var shuffle: () -> Void
     var openPlayer: () -> Void
     var playerName: String
+    /// Off → all → one (players that can't repeat one song go off ↔ all).
+    var cycleRepeat: (() -> Void)? = nil
+    var toggleLike: (() -> Void)? = nil
+    /// Where the sound plays, for the output menu.
+    var outputs: (() -> [AudioOutputChoice])? = nil
+    var selectOutput: ((AudioOutputChoice) -> Void)? = nil
+}
+
+enum RepeatMode: String, Codable, Sendable {
+    case off, all, one
+
+    var next: RepeatMode {
+        switch self {
+        case .off: return .all
+        case .all: return .one
+        case .one: return .off
+        }
+    }
+}
+
+/// One audio output in the player's output menu.
+struct AudioOutputChoice: Identifiable, Equatable {
+    let id: UInt32
+    let name: String
+    let symbol: String
+    let isCurrent: Bool
+}
+
+/// The output menu: switch where the sound plays, or open the player app.
+struct OutputMenuButton: View {
+    let actions: MusicBarActions?
+    var currentSymbol: String = "hifispeaker"
+    var size: CGFloat = 14
+
+    var body: some View {
+        Menu {
+            if let outputs = actions?.outputs?(), !outputs.isEmpty {
+                Section("Play On") {
+                    ForEach(outputs) { output in
+                        Button {
+                            actions?.selectOutput?(output)
+                        } label: {
+                            Label(output.name, systemImage: output.isCurrent ? "checkmark" : output.symbol)
+                        }
+                    }
+                }
+            }
+            Button("Open \(actions?.playerName ?? "Music Player")") { actions?.openPlayer() }
+        } label: {
+            Image(systemName: currentSymbol)
+                .font(.system(size: size, weight: .semibold))
+                .frame(width: size + 18, height: size + 14)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Where the sound plays")
+        .accessibilityLabel("Audio output")
+    }
 }
 
 /// Compact glass player, shared with the saver so artwork, timing and typography stay identical.
@@ -64,6 +125,11 @@ struct MusicBar: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentTransition(.opacity)
                     .animation(.easeOut(duration: 0.2), value: identity)
+                    if let like = actions?.toggleLike, let liked = data.isLiked {
+                        control(liked ? "heart.fill" : "heart", label: liked ? "Unlike" : "Like", size: 13, action: like)
+                            .foregroundStyle(liked ? AnyShapeStyle(Color.pink) : AnyShapeStyle(.secondary))
+                            .contentTransition(.symbolEffect(.replace))
+                    }
                     PlaybackBars(isPlaying: data.isPlaying && animate, color: .white.opacity(0.85), barWidth: 2, height: 13)
                         .frame(width: 24)
                 }
@@ -94,8 +160,23 @@ struct MusicBar: View {
                     Spacer(minLength: 0)
                     control("forward.fill", label: "Next track", size: 17, action: actions?.next)
                     Spacer(minLength: 0)
-                    control("laptopcomputer", label: "Open \(actions?.playerName ?? "music player")", size: 14, action: actions?.openPlayer)
-                        .foregroundStyle(.secondary)
+                    if let cycleRepeat = actions?.cycleRepeat, let mode = data.repeatMode {
+                        control(mode == .one ? "repeat.1" : "repeat",
+                                label: mode == .off ? "Repeat" : mode == .all ? "Repeat one song" : "Turn repeat off",
+                                size: 13, action: cycleRepeat)
+                            .foregroundStyle(.primary.opacity(mode == .off ? 0.5 : 1))
+                            .contentTransition(.symbolEffect(.replace))
+                            .overlay(alignment: .bottom) {
+                                if mode != .off { Circle().fill(.primary).frame(width: 3, height: 3).offset(y: -1) }
+                            }
+                    }
+                    if actions?.outputs != nil {
+                        OutputMenuButton(actions: actions, currentSymbol: data.outputSymbol, size: 13)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        control("laptopcomputer", label: "Open \(actions?.playerName ?? "music player")", size: 14, action: actions?.openPlayer)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .frame(height: 34)
                 }
