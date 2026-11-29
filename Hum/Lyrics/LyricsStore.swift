@@ -22,6 +22,12 @@ final class LyricsStore {
     @ObservationIgnored private let service: LyricsService
     @ObservationIgnored private let cache: LyricsCache
     @ObservationIgnored private var fetchTask: Task<Void, Never>?
+    /// Also ask NetEase Cloud Music (Settings › Lyrics). Changing it re-checks the current song.
+    @ObservationIgnored var includeNetEase = true {
+        didSet { if includeNetEase != oldValue, includeNetEase { reload() } }
+    }
+    /// How long to wait before retrying after every provider failed (e.g. briefly offline).
+    static let retryDelay: Duration = .seconds(30)
 
     init(service: LyricsService = LyricsService(), cache: LyricsCache = LyricsCache()) {
         self.service = service
@@ -50,6 +56,11 @@ final class LyricsStore {
             return
         }
         state = .loading
+        load(newTrack, retryOnFailure: true)
+    }
+
+    private func load(_ newTrack: Track, retryOnFailure: Bool) {
+        let includeNetEase = self.includeNetEase
         fetchTask = Task { [weak self, service, cache] in
             let key = newTrack.cacheKey
             if let cached = await cache.content(for: key) {
@@ -58,15 +69,20 @@ final class LyricsStore {
                 return
             }
             do {
-                let content = try await service.lyrics(for: newTrack)
+                let content = try await service.lyrics(for: newTrack, includeNetEase: includeNetEase)
                 guard !Task.isCancelled else { return }
                 await cache.store(content, for: key)
                 guard !Task.isCancelled, self?.track?.cacheKey == key else { return }
                 self?.state = .loaded(content)
             } catch {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, self?.track?.cacheKey == key else { return }
                 let offline = (error as? URLError)?.code == .notConnectedToInternet
-                self?.state = .error(offline ? "You're offline." : "LRCLIB didn't respond. Try again later.")
+                self?.state = .error(offline ? "You're offline." : "The lyrics services didn't respond.")
+                // Nothing was cached, so a later attempt can still find them.
+                guard retryOnFailure else { return }
+                try? await Task.sleep(for: Self.retryDelay)
+                guard !Task.isCancelled, let self, self.track?.cacheKey == key, case .error = self.state else { return }
+                self.load(newTrack, retryOnFailure: false)
             }
         }
     }

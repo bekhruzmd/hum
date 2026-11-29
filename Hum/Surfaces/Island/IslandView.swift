@@ -39,6 +39,7 @@ struct IslandView: View {
     let interactions: IslandInteractions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var nowPlaying: NowPlayingStore { environment.nowPlaying }
 
@@ -85,33 +86,48 @@ struct IslandView: View {
         return AnyShape(RoundedRectangle(cornerRadius: open ? 24 : geometry.collapsedSize.height / 2, style: .continuous))
     }
 
-    /// Solid black where it meets the notch, frosted glass below. Closed, it is solid black.
+    /// Open: solid black where the island meets the notch and behind the title row, fading
+    /// through the progress row into nearly bare Clear glass, so the desktop shows through the
+    /// lower half, refracted. Closed: solid black, indistinguishable from the notch.
     @ViewBuilder
     private func background(open: Bool, geometry: IslandGeometry) -> some View {
         let shape = shape(open: open, geometry: geometry)
-        let band = geometry.hasNotch ? geometry.notchHeight : 0
-        let height = geometry.expandedSize(content: model.size.expanded).height
-        let bandStop = min(0.6, band / max(1, height))
         let material = environment.settings.surfaceMaterial.resolved(reduceTransparency: reduceTransparency)
+        let size = model.size
+        let height = max(1, geometry.expandedSize(content: size.expanded).height)
+        let band = geometry.hasNotch ? geometry.notchHeight : 34
+        // Fade points follow the open layout: band, top padding, artwork row, progress row.
+        let solidEnd = min(0.9, (band + 6 + size.artworkSize * 0.7) / height)
+        let fadeEnd = min(1, max(solidEnd + 0.05, (band + 6 + size.artworkSize + 12 + 16 + 6) / height))
         ZStack {
-            SurfaceBackground(material: material, shape: shape, darkening: material == .liquidGlass ? 0.25 : 0.5, interactive: true, appearance: environment.settings.glassAppearance)
-            if material != .solid && geometry.hasNotch {
-                // Solid black where the island meets the notch, easing into the material below.
+            switch material {
+            case .liquidGlass:
+                if #available(macOS 26, *) {
+                    // Clear glass: high transparency, real refraction, system rim lighting.
+                    // Increase Contrast asks for the denser Regular glass.
+                    Color.clear.glassEffect(contrast == .increased ? .regular : .clear, in: shape)
+                } else {
+                    shape.fill(.ultraThinMaterial)
+                }
+            case .frosted:
+                shape.fill(.ultraThinMaterial)
+                shape.stroke(LinearGradient(colors: [.clear, .clear, .white.opacity(0.18)],
+                                            startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            case .solid:
+                shape.fill(Color(white: 0.06))
+            }
+            if material != .solid {
                 shape.fill(LinearGradient(stops: [
                     .init(color: .black, location: 0),
-                    .init(color: .black, location: bandStop),
-                    .init(color: .clear, location: min(1, bandStop + 12 / max(1, height)))
+                    .init(color: .black, location: solidEnd),
+                    .init(color: .black.opacity(0.5), location: (solidEnd + fadeEnd) / 2),
+                    .init(color: .clear, location: fadeEnd)
                 ], startPoint: .top, endPoint: .bottom))
             }
-            if material == .frosted {
-                // Frosted fallback only: native glass supplies its own edge lighting.
-                shape.stroke(LinearGradient(colors: [.clear, .clear, .white.opacity(0.16)],
-                                            startPoint: .top, endPoint: .bottom), lineWidth: 1)
-            }
-            // Closed: solid black, indistinguishable from the notch.
             shape.fill(.black).opacity(open ? 0 : 1)
         }
-        .shadow(color: .black.opacity(material == .liquidGlass && open ? 0 : open ? 0.35 : (geometry.hasNotch ? 0 : 0.3)), radius: open ? 22 : 8, y: open ? 10 : 3)
+        .shadow(color: .black.opacity(open ? (material == .liquidGlass ? 0.2 : 0.35) : (geometry.hasNotch ? 0 : 0.3)),
+                radius: open ? 16 : 8, y: open ? 6 : 3)
     }
 
     /// Vertical drags pull the island open or push it closed; horizontal drags are left to the scrubber.
@@ -308,6 +324,7 @@ private struct IslandPlayerPage: View {
 
             IslandProgress(state: state, animate: environment.renderGate.canAnimate) { nowPlaying.seek(to: $0) }
                 .padding(.top, 12)
+                .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
 
             ZStack {
                 HStack(spacing: size == .compact ? 34 : 44) {
@@ -325,6 +342,8 @@ private struct IslandPlayerPage: View {
                 }
             }
             .padding(.top, 8)
+            // These sit over nearly bare glass; a soft shadow keeps them legible on bright desktops.
+            .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
         }
         .padding(.horizontal, 22)
         .padding(.top, 6)

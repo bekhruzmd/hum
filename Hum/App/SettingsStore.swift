@@ -21,6 +21,8 @@ final class SettingsStore {
     var lyricEffect: LyricEffectKind { didSet { defaults.set(lyricEffect.rawValue, forKey: "lyricEffect") } }
 
     var menuBarLyrics: Bool { didSet { defaults.set(menuBarLyrics, forKey: "menuBarLyrics") } }
+    /// Also search NetEase Cloud Music for lyrics (in addition to LRCLIB).
+    var netEaseLyrics: Bool { didSet { defaults.set(netEaseLyrics, forKey: "netEaseLyrics") } }
 
     /// Island, glass music player and lyrics control bar material.
     var glassAppearance: GlassAppearance {
@@ -97,6 +99,7 @@ final class SettingsStore {
         tintWithAlbumColors = defaults.object(forKey: "tintWithAlbumColors") as? Bool ?? true
         lyricEffect = LyricEffectKind(rawValue: defaults.string(forKey: "lyricEffect") ?? "") ?? .karaokeFill
         menuBarLyrics = defaults.bool(forKey: "menuBarLyrics")
+        netEaseLyrics = defaults.object(forKey: "netEaseLyrics") as? Bool ?? true
         glassAppearance = defaults.data(forKey: "glassAppearance").flatMap { try? JSONDecoder().decode(GlassAppearance.self, from: $0) } ?? .default
         playerBottomInset = defaults.object(forKey: "playerBottomInset") as? Double ?? 0.18
         idleAutoHidePlayer = defaults.bool(forKey: "idleAutoHidePlayer")

@@ -20,6 +20,17 @@ struct LyricsSettingsTab: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section {
+                LabeledContent("LRCLIB") { Text("Always on").foregroundStyle(.secondary) }
+                Toggle("Also search NetEase Cloud Music", isOn: $settings.netEaseLyrics)
+            } header: {
+                Text("Lyrics Sources")
+            } footer: {
+                Text("Hum asks both at once and uses the best match: word-by-word timing first, then synced lines, then plain text. NetEase often has songs LRCLIB doesn't, especially Russian and Asian releases. It receives the song title, artist and length; its servers are in China.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Typography & Layout") {
                 LabeledSlider(title: "Font size", value: $settings.fontSize, range: 14...28, step: 1) {
                     "\(Int($0)) pt"

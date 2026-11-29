@@ -91,12 +91,26 @@ struct IslandPreview: View {
             ZStack(alignment: .top) {
                 let shape = IslandShape(shoulder: (open ? 10 : 7) * scale, bottomRadius: (open ? 26 : 11) * scale)
                 ZStack {
-                    SurfaceBackground(material: material, shape: shape, darkening: material == .liquidGlass ? 0.25 : 0.5, interactive: true, appearance: appearance)
-                    shape.fill(LinearGradient(stops: [
-                        .init(color: .black, location: 0),
-                        .init(color: .black, location: notch.height * scale / expanded.height),
-                        .init(color: .clear, location: (notch.height + 12) * scale / expanded.height)
-                    ], startPoint: .top, endPoint: .bottom))
+                    // Same recipe as the real island: Clear glass, black through the title row,
+                    // fading into nearly bare glass.
+                    if material == .liquidGlass, #available(macOS 26, *) {
+                        Color.clear.glassEffect(.clear, in: shape)
+                    } else if material == .solid {
+                        shape.fill(Color(white: 0.06))
+                    } else {
+                        shape.fill(.ultraThinMaterial)
+                    }
+                    if material != .solid {
+                        let band = notch.height * scale, art = size.artworkSize * scale
+                        let solidEnd = min(0.9, (band + 4 + art * 0.7) / expanded.height)
+                        let fadeEnd = min(1, max(solidEnd + 0.05, (band + 4 + art + 16) / expanded.height))
+                        shape.fill(LinearGradient(stops: [
+                            .init(color: .black, location: 0),
+                            .init(color: .black, location: solidEnd),
+                            .init(color: .black.opacity(0.5), location: (solidEnd + fadeEnd) / 2),
+                            .init(color: .clear, location: fadeEnd)
+                        ], startPoint: .top, endPoint: .bottom))
+                    }
                     shape.fill(.black).opacity(open ? 0 : 1)
                 }
                 Group {

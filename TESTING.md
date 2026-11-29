@@ -325,3 +325,14 @@ the ♪ in the menu bar.
   light wraps the bare notch again.
 - Same for Beat Glow. The idle scene still wraps the notch, since it covers the island.
 - On a display without a notch (island is a pill under the menu bar) the light is unchanged.
+
+## Two lyrics providers, clear-glass island
+- Settings › Lyrics › Lyrics Sources: LRCLIB always on; "Also search NetEase Cloud Music" on by
+  default. General › Privacy says which services receive song title, artist and length.
+- A song LRCLIB lacks (many Russian/Asian releases) still gets lyrics from NetEase. Popular songs
+  often get NetEase's word-by-word timing. No Chinese credit lines ("作词 : …") at the top.
+- A cover or remix with the same title doesn't get the original's lyrics (artist and length must match).
+- Offline: "You're offline." — and the song is retried 30 s later, not remembered as having no lyrics.
+- Open island with Liquid Glass: black through the notch and title row, fading into clear glass;
+  the desktop shows through the lower half. Controls stay readable over a bright wallpaper.
+  Increase Contrast → denser Regular glass. Reduce Transparency → solid.

@@ -12,11 +12,22 @@ struct LRCLibRecord: Decodable, Sendable, Identifiable, Equatable {
     let syncedLyrics: String?
 }
 
-/// Multi-provider lyrics service: queries LRCLIB first, then automatically falls back to
-/// NetEase Cloud Music for word-by-word (YRC) and line-synced (LRC) lyrics across international and Russian catalogs.
+/// What one lyrics provider said about a song.
+enum ProviderOutcome: Equatable, Sendable {
+    case found(LyricsContent)
+    case notFound
+    /// The request failed (offline, timeout, server error); says nothing about the song.
+    case failed
+}
+
+/// Two lyrics providers at once: LRCLIB and NetEase Cloud Music are asked in parallel and the
+/// best answer wins. A song missing from one is often in the other (NetEase covers many
+/// Russian and Asian releases), and NetEase often has word-by-word timing.
 struct LyricsService: Sendable {
     static let userAgent = "Hum/0.1 (https://github.com/yourname/hum)"
     private static let base = "https://lrclib.net/api"
+    /// Once LRCLIB has synced lyrics, how much longer to wait for NetEase's word timing.
+    static let wordTimingGrace: Duration = .seconds(2)
 
     let session: URLSession
     let netEase: NetEaseLyricsService
@@ -26,54 +37,88 @@ struct LyricsService: Sendable {
         self.netEase = NetEaseLyricsService(session: session)
     }
 
-    /// Queries NetEase and LRCLIB concurrently.
-    /// Prioritizes word-by-word (YRC) karaoke timing, then synced lines, then plain text.
-    func lyrics(for track: Track) async throws -> LyricsContent {
-        async let netEaseTask = (try? await netEase.lyrics(for: track))
-        async let lrclibTask = fetchFromLRCLib(track)
-
-        let (netEaseContent, lrclibContent) = await (netEaseTask, lrclibTask)
-
-        // 1. If NetEase provided syllable/word-by-word synced lyrics, prioritize it for rich karaoke timing
-        if let netEaseContent, case .synced(let lines) = netEaseContent, lines.contains(where: { !$0.words.isEmpty }) {
-            return netEaseContent
+    /// - Parameter includeNetEase: whether to also ask NetEase (a user setting).
+    /// - Throws: when no provider could answer at all (e.g. offline), so the caller doesn't
+    ///   remember "no lyrics" for a song that may well have them.
+    func lyrics(for track: Track, includeNetEase: Bool = true) async throws -> LyricsContent {
+        guard includeNetEase else {
+            return try Self.choose(netEase: nil, lrclib: await lrclibOutcome(track))
         }
+        let netEaseTask = Task { await netEaseOutcome(track) }
+        let lrclib = await lrclibOutcome(track)
 
-        // 2. If LRCLIB has synced lyrics, use it
-        if let lrclibContent, case .synced = lrclibContent {
-            return lrclibContent
+        let netEaseResult: ProviderOutcome
+        if case .found(.synced) = lrclib {
+            // LRCLIB already has synced lyrics: give NetEase a short grace for word timing,
+            // instead of making the user wait on the slower service.
+            netEaseResult = await Self.value(of: netEaseTask, within: Self.wordTimingGrace) ?? .failed
+        } else {
+            netEaseResult = await netEaseTask.value
         }
+        return try Self.choose(netEase: netEaseResult, lrclib: lrclib)
+    }
 
-        // 3. Fallback to NetEase line-synced lyrics (e.g. Russian / foreign catalog songs where LRCLIB 404s)
-        if let netEaseContent, case .synced = netEaseContent {
-            return netEaseContent
+    /// Picks the best answer. Order: NetEase word-timed, LRCLIB synced, NetEase line-synced,
+    /// LRCLIB plain/instrumental, NetEase plain. `netEase` is nil when that provider is off.
+    static func choose(netEase: ProviderOutcome?, lrclib: ProviderOutcome) throws -> LyricsContent {
+        func content(_ outcome: ProviderOutcome?) -> LyricsContent? {
+            if case .found(let value)? = outcome { return value }
+            return nil
         }
-
-        // 4. Fallback to LRCLIB plain / instrumental
-        if let lrclibContent, lrclibContent != .notFound {
-            return lrclibContent
-        }
-
-        // 5. Fallback to NetEase plain if available
-        if let netEaseContent, netEaseContent != .notFound {
-            return netEaseContent
-        }
-
+        let ne = content(netEase), lr = content(lrclib)
+        if case .synced(let lines)? = ne, lines.contains(where: { !$0.words.isEmpty }) { return .synced(lines) }
+        if case .synced? = lr, let lr { return lr }
+        if case .synced? = ne, let ne { return ne }
+        if let lr, lr != .notFound { return lr }
+        if let ne, ne != .notFound { return ne }
+        // Only remember "no lyrics" when every provider that was asked really said so.
+        let outcomes = [lrclib] + (netEase.map { [$0] } ?? [])
+        if outcomes.contains(.failed) { throw URLError(.cannotLoadFromNetwork) }
         return .notFound
     }
 
-    private func fetchFromLRCLib(_ track: Track) async -> LyricsContent? {
-        if let exact = try? await get(track) {
-            let content = Self.content(from: exact)
-            if content != .notFound { return content }
+    private static func value(of task: Task<ProviderOutcome, Never>, within limit: Duration) async -> ProviderOutcome? {
+        await withTaskGroup(of: ProviderOutcome?.self) { group in
+            group.addTask { await task.value }
+            group.addTask {
+                try? await Task.sleep(for: limit)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
         }
-        if let results = try? await search(title: track.title, artist: track.artist) {
+    }
+
+    private func netEaseOutcome(_ track: Track) async -> ProviderOutcome {
+        do {
+            guard let content = try await netEase.lyrics(for: track), content != .notFound else { return .notFound }
+            return .found(content)
+        } catch {
+            return .failed
+        }
+    }
+
+    private func lrclibOutcome(_ track: Track) async -> ProviderOutcome {
+        var failed = false
+        do {
+            if let exact = try await get(track) {
+                let content = Self.content(from: exact)
+                if content != .notFound { return .found(content) }
+            }
+        } catch {
+            failed = true
+        }
+        do {
+            let results = try await search(title: track.title, artist: track.artist)
             if let match = results.first(where: { abs(($0.duration ?? -100) - track.duration) <= 2 }) {
                 let content = Self.content(from: match)
-                if content != .notFound { return content }
+                if content != .notFound { return .found(content) }
             }
+            return .notFound
+        } catch {
+            return failed ? .failed : .notFound
         }
-        return nil
     }
 
     func search(title: String, artist: String) async throws -> [LRCLibRecord] {

@@ -73,7 +73,9 @@ struct GeneralSettingsTab: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Private and local on your Mac")
                             .font(.subheadline.weight(.medium))
-                        Text("Hum sends song titles and artist names exclusively to LRCLIB to find synchronized lyrics. There are no user accounts, no analytics, and zero telemetry.")
+                        Text(settings.netEaseLyrics
+     ? "To find lyrics, Hum sends the song title, artist and length to LRCLIB and to NetEase Cloud Music (servers in China). You can turn NetEase off in Lyrics. No accounts, no analytics, no telemetry."
+     : "To find lyrics, Hum sends the song title, artist and length to LRCLIB only. No accounts, no analytics, no telemetry.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

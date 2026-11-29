@@ -109,6 +109,9 @@ final class AppEnvironment {
         observeContinuously(self) { env in
             env.nowPlaying.preferredPlayer = env.settings.preferredPlayer
         }
+        observeContinuously(self) { env in
+            env.lyrics.includeNetEase = env.settings.netEaseLyrics
+        }
         renderGate.start()
         nowPlaying.start()
         island.start()
