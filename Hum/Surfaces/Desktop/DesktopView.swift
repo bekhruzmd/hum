@@ -54,7 +54,7 @@ struct DesktopView: View {
             case .lyrics:
                 DesktopLyricsView(environment: environment, animate: animate, size: proxy.size)
             case .cinematic:
-                CinematicScene(data: environment.cinematicData(), animate: animate)
+                CinematicScene(data: environment.cinematicData(wrapsIsland: true), animate: animate)
             }
         }
         .ignoresSafeArea()

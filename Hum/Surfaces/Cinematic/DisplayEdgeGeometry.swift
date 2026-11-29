@@ -24,6 +24,14 @@ struct DisplayEdgeProfile: Codable, Equatable, Sendable {
     var bottomRadius: Double? = nil
 }
 
+/// Something drawn over the top edge of a display (Hum's island), which the edge light must wrap
+/// instead of the bare camera notch. In display points with the origin at the upper-left corner.
+struct EdgeCutout: Equatable, Sendable {
+    var displayID: String
+    var rect: CGRect
+    var bottomRadius: CGFloat
+}
+
 struct DisplayEdgeGeometry: Equatable {
     var id: String = ""
     var name: String = "Display"
@@ -56,7 +64,10 @@ struct DisplayEdgeGeometry: Equatable {
         return Self(id: id, name: name, size: frame.size, camera: camera, isBuiltIn: isBuiltIn)
     }
 
-    func resolved(_ profile: DisplayEdgeProfile = .init(), in viewSize: CGSize) -> DisplayEdgeContour {
+    /// - Parameter cutoutOverride: an outline drawn over the top edge (the island). When given,
+    ///   the light wraps it instead of the camera notch.
+    func resolved(_ profile: DisplayEdgeProfile = .init(), in viewSize: CGSize,
+                  cutoutOverride: EdgeCutout? = nil) -> DisplayEdgeContour {
         let sx = max(0, viewSize.width) / max(1, size.width)
         let sy = max(0, viewSize.height) / max(1, size.height)
         let scale = min(sx, sy)
@@ -69,13 +80,17 @@ struct DisplayEdgeGeometry: Equatable {
             let gap = pill ? Self.bounded(profile.topGap, fallback: 10, upper: Double(size.height * 0.1)) : 0
             cutout = CGRect(x: (size.width - width) / 2, y: gap, width: width, height: height)
         }
+        let island = cutoutOverride.flatMap { $0.displayID == id ? $0 : nil }
+        if let island { cutout = island.rect }
         let rect = cutout.map { CGRect(x: $0.minX * sx, y: $0.minY * sy, width: $0.width * sx, height: $0.height * sy) } ?? .zero
         // macOS doesn't publish corner radii. Defaults are conservative and can be calibrated.
         let top = Self.bounded(profile.topRadius, fallback: isBuiltIn && cutout != nil ? 18 : 0, upper: 80)
         let bottom = Self.bounded(profile.bottomRadius, fallback: 0, upper: 80)
-        return DisplayEdgeContour(size: viewSize, camera: rect, isPill: pill,
+        let cameraRadius = island.map { min($0.bottomRadius * scale, rect.height / 2) }
+            ?? (pill ? rect.height / 2 : min(rect.height * 0.3, 10 * scale))
+        return DisplayEdgeContour(size: viewSize, camera: rect, isPill: pill && island == nil,
                                   topRadius: top * scale, bottomRadius: bottom * scale,
-                                  cameraRadius: pill ? rect.height / 2 : min(rect.height * 0.3, 10 * scale),
+                                  cameraRadius: cameraRadius,
                                   scale: scale)
     }
 

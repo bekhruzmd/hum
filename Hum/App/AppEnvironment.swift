@@ -13,6 +13,7 @@ final class AppEnvironment {
     let renderGate = RenderGate()
     let hotkeyStore = HotkeyStore()
     let sounds = SoundEngine()
+    let islandOutline = IslandOutlineStore()
     private(set) lazy var windows = WindowManager(environment: self)
     private(set) lazy var island = IslandController(environment: self)
     private(set) lazy var beatGlow = BeatGlowController(environment: self)
@@ -52,7 +53,9 @@ final class AppEnvironment {
 
     /// Snapshot for the cinematic scene (idle screen, desktop). Reads observable state, so
     /// views calling this re-render when the track, artwork or lyrics change.
-    func cinematicData() -> CinematicSceneData {
+    /// - Parameter wrapsIsland: for surfaces drawn beneath the island (the desktop), so the edge
+    ///   light wraps the island instead of running under it. The idle scene covers the island.
+    func cinematicData(wrapsIsland: Bool = false) -> CinematicSceneData {
         let state = nowPlaying.playbackState
         return CinematicSceneData(
             track: state.map { SceneTrackInfo(title: $0.track.title, artist: $0.track.artist, album: $0.track.album, duration: $0.track.duration) },
@@ -64,6 +67,7 @@ final class AppEnvironment {
             edgeGlow: settings.cinematicEdgeGlow,
             glowAppearance: settings.glowAppearance,
             showsPlayerBar: settings.idlePlayerBar,
+            edgeCutout: wrapsIsland ? islandOutline.cutout : nil,
             playerBottomInset: settings.playerBottomInset,
             glassAppearance: settings.glassAppearance,
             surfaceMaterial: settings.surfaceMaterial,

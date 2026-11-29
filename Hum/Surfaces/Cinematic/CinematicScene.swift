@@ -21,6 +21,8 @@ struct CinematicSceneData {
     var glowAppearance: GlowAppearance = .default
     /// Show the glass player. Interactive only when the scene is given `playerActions`.
     var showsPlayerBar = true
+    /// The island's outline, when it sits over this scene's top edge (desktop only).
+    var edgeCutout: EdgeCutout? = nil
     var playerBottomInset: Double = 0.18
     var glassAppearance: GlassAppearance = .default
     var surfaceMaterial: SurfaceMaterial = .frosted
@@ -57,7 +59,8 @@ struct CinematicScene: View {
             let size = proxy.size
             let unit = min(size.height, size.width * 0.8)
             let display = displayOverride ?? displayGeometry
-            let contour = display.resolved(data.displayEdgeProfiles[display.id] ?? .init(), in: size)
+            let contour = display.resolved(data.displayEdgeProfiles[display.id] ?? .init(), in: size,
+                                           cutoutOverride: data.edgeCutout)
             ZStack {
                 Color.black
                 TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animate || reduceMotion)) { timeline in

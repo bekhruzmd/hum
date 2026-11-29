@@ -61,3 +61,41 @@ final class IslandPanelGeometryTests: XCTestCase {
         XCTAssertFalse(open.contains(CGPoint(x: 100, y: 970)))
     }
 }
+
+final class IslandEdgeCutoutTests: XCTestCase {
+    private let display = DisplayEdgeGeometry.make(
+        id: "built-in", frame: CGRect(x: 0, y: 0, width: 1512, height: 982), safeTop: 32,
+        left: CGRect(x: 0, y: 950, width: 662, height: 32), right: CGRect(x: 850, y: 950, width: 662, height: 32),
+        isBuiltIn: true)
+
+    func testLightWrapsTheIslandInsteadOfTheNotch() {
+        let island = EdgeCutout(displayID: "built-in", rect: CGRect(x: 622, y: 0, width: 268, height: 32), bottomRadius: 11)
+        let notchOnly = display.resolved(in: CGSize(width: 1512, height: 982))
+        let wrapped = display.resolved(in: CGSize(width: 1512, height: 982), cutoutOverride: island)
+        XCTAssertEqual(notchOnly.camera.width, 188, accuracy: 0.001, "camera notch by default")
+        XCTAssertEqual(wrapped.camera, island.rect, "island outline replaces the notch")
+        XCTAssertEqual(wrapped.cameraRadius, 11, accuracy: 0.001)
+        XCTAssertFalse(wrapped.isPill)
+
+        // Scaled into a smaller view, the outline scales with it.
+        let half = display.resolved(in: CGSize(width: 756, height: 491), cutoutOverride: island)
+        XCTAssertEqual(half.camera.width, 134, accuracy: 0.001)
+        XCTAssertEqual(half.cameraRadius, 5.5, accuracy: 0.001)
+    }
+
+    func testOutlineForAnotherDisplayIsIgnored() {
+        let elsewhere = EdgeCutout(displayID: "external", rect: CGRect(x: 0, y: 0, width: 300, height: 40), bottomRadius: 11)
+        let contour = display.resolved(in: CGSize(width: 1512, height: 982), cutoutOverride: elsewhere)
+        XCTAssertEqual(contour.camera.width, 188, accuracy: 0.001)
+    }
+
+    func testClosedIslandGeometryMatchesTheNotchPlusEars() {
+        let geometry = IslandGeometry.make(
+            screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982), safeAreaTop: 32,
+            leftArea: CGRect(x: 0, y: 950, width: 662, height: 32), rightArea: CGRect(x: 850, y: 950, width: 662, height: 32),
+            menuBarHeight: 37)
+        let frame = geometry.collapsedFrame
+        XCTAssertEqual(frame.width, 188 + 2 * IslandGeometry.earWidth)
+        XCTAssertEqual(frame.maxY, 982, "touches the top edge, so the light must wrap it")
+    }
+}

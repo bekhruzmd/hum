@@ -16,6 +16,7 @@
 		0B09B3779EB2F66BD806EC4A /* WordTimingEstimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E3149AE97F872A2796ED094 /* WordTimingEstimator.swift */; };
 		102F3A98ABF9582A50733C15 /* SoundSynth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27E79033DAE07EBED33AA52C /* SoundSynth.swift */; };
 		1050E8EE53B02C43D98BBAB4 /* NetEaseParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A5EC4F88D24278BF2D4F61 /* NetEaseParserTests.swift */; };
+		141E3B50CA12014634B31259 /* IslandOutline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 869BE21FE66EBEB9D97B51AF /* IslandOutline.swift */; };
 		1500EEAD1ABAF70828CA5C24 /* IslandPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A03ADE29708F3582A15B5921 /* IslandPanel.swift */; };
 		1554321F47E716CD61672BF3 /* FadeEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9571FF23B5180D774867C44C /* FadeEffect.swift */; };
 		156CFD1D77B748C138A85033 /* IslandController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA956563E4D911FA10434339 /* IslandController.swift */; };
@@ -241,6 +242,7 @@
 		814EED4EF775BC2C697A322E /* FeatureSettingsPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureSettingsPages.swift; sourceTree = "<group>"; };
 		815583389103DD01FCCCC9CE /* CinematicRefraction.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = CinematicRefraction.metal; sourceTree = "<group>"; };
 		84A2E080BCF034348DFC4510 /* ObservationLoop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObservationLoop.swift; sourceTree = "<group>"; };
+		869BE21FE66EBEB9D97B51AF /* IslandOutline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandOutline.swift; sourceTree = "<group>"; };
 		89EFA8A6160C53DB1CB00697 /* EffectPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EffectPreview.swift; sourceTree = "<group>"; };
 		8D1965139DF838BCFF1F2CC8 /* SoundEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundEngine.swift; sourceTree = "<group>"; };
 		8FDD8F404BDE32215BCFFC0D /* LyricsSettingsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsSettingsTab.swift; sourceTree = "<group>"; };
@@ -427,6 +429,7 @@
 			children = (
 				EA956563E4D911FA10434339 /* IslandController.swift */,
 				56BEBAE3AA677A60AB342415 /* IslandGeometry.swift */,
+				869BE21FE66EBEB9D97B51AF /* IslandOutline.swift */,
 				A03ADE29708F3582A15B5921 /* IslandPanel.swift */,
 				B187FD5885E616971AE5C7C4 /* IslandShape.swift */,
 				E7331D2E9BA41F3E5E07D9B2 /* IslandView.swift */,
@@ -796,6 +799,7 @@
 				9F228CB95D3545E790CEC0A5 /* IdleScreenView.swift in Sources */,
 				156CFD1D77B748C138A85033 /* IslandController.swift in Sources */,
 				78AFDC76396903BEADCE04B1 /* IslandGeometry.swift in Sources */,
+				141E3B50CA12014634B31259 /* IslandOutline.swift in Sources */,
 				1500EEAD1ABAF70828CA5C24 /* IslandPanel.swift in Sources */,
 				F103F9AC4B96C0AD2B58BCDF /* IslandSettingsPage.swift in Sources */,
 				3A1A654F469F50B7D8FC76CD /* IslandShape.swift in Sources */,

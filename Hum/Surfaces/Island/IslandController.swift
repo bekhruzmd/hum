@@ -27,6 +27,8 @@ final class IslandController {
     private var scrollHandled = false
     private var isHovering = false
     private var lastTrackKey: String?
+    /// The island's outline when shown, for surfaces drawn beneath it.
+    private var shownCutout: EdgeCutout?
 
     /// How far a two-finger scroll must travel to open/close or change page, in points.
     static let scrollThreshold: CGFloat = 26
@@ -78,6 +80,8 @@ final class IslandController {
             menuBarHeight: menuBar > 0 ? menuBar : 24
         )
         model.geometry = geometry
+        shownCutout = IslandOutlineStore.cutout(for: geometry, on: screen)
+        if panel?.isVisible == true { environment.islandOutline.update(shownCutout) }
         model.isExpanded = false
         model.isHinting = false
         panel?.setFrame(geometry.panelFrame(maxContent: IslandSize.large.expanded), display: true)
@@ -113,6 +117,7 @@ final class IslandController {
             model.isExpanded = false
             model.isHinting = false
             panel?.orderOut(nil)
+            environment.islandOutline.update(nil)
             return
         }
         let panel = self.panel ?? makePanel()
@@ -125,6 +130,7 @@ final class IslandController {
             panel.orderFrontRegardless()
             startPointerTracking()
         }
+        environment.islandOutline.update(shownCutout)
     }
 
     // MARK: Pointer tracking

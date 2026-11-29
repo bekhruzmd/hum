@@ -318,3 +318,10 @@ the ♪ in the menu bar.
 - Text, icons, scrubber and button wells on the island and music player use hierarchical styles,
   so native glass applies its own vibrancy. Check legibility over light and dark album art.
 - "Interactive glass" is labeled honestly; macOS largely ignores pointer response.
+
+## Edge light wraps the island
+- Desktop › Cinematic with the island on: the edge light follows the closed island's outline (notch
+  plus ears, rounded bottom corners) instead of running underneath it. Turn the island off → the
+  light wraps the bare notch again.
+- Same for Beat Glow. The idle scene still wraps the notch, since it covers the island.
+- On a display without a notch (island is a pill under the menu bar) the light is unchanged.
