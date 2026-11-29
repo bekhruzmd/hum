@@ -52,14 +52,7 @@ struct GeneralSettingsTab: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section {
-                MaterialPicker(selection: $settings.surfaceMaterial)
-            } header: {
-                Text("Appearance")
-            } footer: {
-                Text("The material of the island, the glass music player and the lyrics window's controls.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+            GlassAppearanceSection(settings: settings)
 
             Section("Startup") {
                 Toggle("Launch Hum automatically at login", isOn: $launchAtLogin)

@@ -105,6 +105,7 @@
 		B6F19DCA9F153C6AC39C0982 /* HumSaver.bundle in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = 736635D8923F8BDDEF90DC51 /* HumSaver.bundle */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		BB198B3C981CFF784EDD1DBB /* DisplayEdgeGlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1B7A4FDB14D4BF2E992B667 /* DisplayEdgeGlow.swift */; };
 		BB9B06360E9C7897A825B96E /* HumApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E8451C99E7C665060C2E22 /* HumApp.swift */; };
+		C06C2E798D06C30B96FD70A4 /* GlassSettingsControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06BB7A97C0113539D4BB19A0 /* GlassSettingsControls.swift */; };
 		C082C048388EB64B12973A59 /* LyricsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0599596A435B25EF251F0E95 /* LyricsStore.swift */; };
 		C08B3E824E52F920D14A4067 /* LyricsCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98DF08ED22EE2DF04D72B7A9 /* LyricsCacheTests.swift */; };
 		C53FE3A09D46F293B27E3398 /* WordTimingEstimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E3149AE97F872A2796ED094 /* WordTimingEstimator.swift */; };
@@ -182,6 +183,7 @@
 		03A6EBA3FF677D9ACC357F21 /* ScreensaverFeedWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreensaverFeedWriter.swift; sourceTree = "<group>"; };
 		0468EE626DB18BA52081026C /* PlaybackParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackParserTests.swift; sourceTree = "<group>"; };
 		0599596A435B25EF251F0E95 /* LyricsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsStore.swift; sourceTree = "<group>"; };
+		06BB7A97C0113539D4BB19A0 /* GlassSettingsControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassSettingsControls.swift; sourceTree = "<group>"; };
 		0870C801D9E4AEDD05D3AF63 /* ColorExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorExtractor.swift; sourceTree = "<group>"; };
 		08FCF4CA139AF256342DA45A /* LyricsCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsCache.swift; sourceTree = "<group>"; };
 		09FF37CD6D54132FA749E4E7 /* NetEaseParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetEaseParser.swift; sourceTree = "<group>"; };
@@ -443,6 +445,7 @@
 				89EFA8A6160C53DB1CB00697 /* EffectPreview.swift */,
 				814EED4EF775BC2C697A322E /* FeatureSettingsPages.swift */,
 				EEC55E560306610E61160E13 /* GeneralSettingsTab.swift */,
+				06BB7A97C0113539D4BB19A0 /* GlassSettingsControls.swift */,
 				C6C1C5EBAE539DDF5879B59E /* IslandSettingsPage.swift */,
 				8FDD8F404BDE32215BCFFC0D /* LyricsSettingsTab.swift */,
 				F9F048D5DB1545F9C07701C8 /* OnboardingView.swift */,
@@ -782,6 +785,7 @@
 				EBB75DA55C775255FF131524 /* FeatureSettingsPages.swift in Sources */,
 				3FB8DC8EEAF917D229A16BAC /* FlowLayout.swift in Sources */,
 				29B96AECC4B5FCFEF1DA5C3E /* GeneralSettingsTab.swift in Sources */,
+				C06C2E798D06C30B96FD70A4 /* GlassSettingsControls.swift in Sources */,
 				65922239CB743CE534DBB4EE /* GlowEffect.swift in Sources */,
 				F1013D9FED0CEA455294C0C5 /* HeaderView.swift in Sources */,
 				AE776C9439B2CD6778C4CC99 /* HotkeyManager.swift in Sources */,
@@ -874,7 +878,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 9;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = HumSaver/Info.plist;
@@ -915,7 +919,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Hum/Hum.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 9;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Hum/Info.plist;
@@ -935,7 +939,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 9;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = HumSaver/Info.plist;
@@ -959,7 +963,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Hum/Hum.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 9;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Hum/Info.plist;

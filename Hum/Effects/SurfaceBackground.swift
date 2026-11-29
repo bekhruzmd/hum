@@ -12,25 +12,46 @@ struct SurfaceBackground<S: Shape>: View {
     var darkening: Double = 0.38
     /// Liquid Glass reacts to the pointer (subtle highlight on hover and press).
     var interactive = false
+    var appearance: GlassAppearance = .default
     /// Opaque fill for Solid. Surfaces that follow light/dark mode pass a system color.
     var solidColor: Color = Color(white: 0.07)
 
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
     var body: some View {
+        Color.clear.humSurface(material: material, shape: shape, darkening: darkening,
+                               interactive: interactive, appearance: appearance, solidColor: solidColor)
+    }
+}
+
+/// Apply after sizing and padding so native glass participates in the control surface itself.
+private struct SurfaceMaterialModifier<S: Shape>: ViewModifier {
+    let material: SurfaceMaterial
+    let shape: S
+    let darkening: Double
+    let interactive: Bool
+    let appearance: GlassAppearance
+    let solidColor: Color
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
         switch material.resolved(reduceTransparency: reduceTransparency) {
         case .liquidGlass:
             if #available(macOS 26, *) {
-                let glass = darkening > 0 ? Glass.regular.tint(.black.opacity(darkening)) : Glass.regular
-                Color.clear
-                    .glassEffect(interactive ? glass.interactive() : glass, in: shape)
+                let strength = min(1, max(0, appearance.tintStrength))
+                let glass = (appearance.clear && contrast != .increased ? Glass.clear : Glass.regular)
+                    .tint(strength > 0 ? appearance.tint.color.opacity(strength) : nil)
+                content
+                    .glassEffect(glass.interactive(interactive && appearance.interactive), in: shape)
+                    .background(shape.fill(.black.opacity(appearance.backdropOpacity)))
+                    .contentShape(shape)
             } else {
-                frosted
+                content.background(frosted)
             }
         case .frosted:
-            frosted
+            content.background(frosted)
         case .solid:
-            shape.fill(solidColor)
+            content.background(shape.fill(solidColor))
         }
     }
 
@@ -38,6 +59,28 @@ struct SurfaceBackground<S: Shape>: View {
         ZStack {
             shape.fill(.ultraThinMaterial)
             if darkening > 0 { shape.fill(.black.opacity(darkening)) }
+        }
+    }
+}
+
+extension View {
+    func humSurface<S: Shape>(material: SurfaceMaterial, shape: S, darkening: Double = 0.38,
+                              interactive: Bool = false, appearance: GlassAppearance = .default,
+                              solidColor: Color = Color(white: 0.07)) -> some View {
+        modifier(SurfaceMaterialModifier(material: material, shape: shape, darkening: darkening,
+                                         interactive: interactive, appearance: appearance, solidColor: solidColor))
+    }
+}
+
+/// Sibling glass surfaces share a native rendering container on supported systems.
+struct SurfaceGlassGroup<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if #available(macOS 26, *) {
+            GlassEffectContainer(spacing: 12) { content }
+        } else {
+            content
         }
     }
 }

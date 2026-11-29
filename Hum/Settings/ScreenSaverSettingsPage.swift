@@ -15,6 +15,7 @@ struct ScreenSaverSettingsPage: View {
     var body: some View {
         @Bindable var settings = environment.settings
         SettingsPageScaffold(page: .screenSaver) {
+            GlassAppearanceSection(settings: settings, title: "Music bar · Liquid Glass")
             Section {
                 FeatureToggleRow(title: "Record and Player", caption: "On the idle scene and screensaver, while music plays",
                                  isOn: $settings.idlePlayerBar)
@@ -27,7 +28,13 @@ struct ScreenSaverSettingsPage: View {
                         .background(Color(white: 0.06))
                         .allowsHitTesting(false)
                 }
-                Text("On Hum's idle scene the player is interactive: move the mouse to show it, then pause, skip or scrub. A key press or a click on empty space closes the scene. In the macOS screensaver the player is display-only, because macOS ends a screensaver on any mouse movement or key press.")
+                Text("Use Show Interactive Scene for working playback controls. Space plays or pauses, arrow keys skip tracks, and Escape exits. The macOS screensaver shows playback status only; input wakes the screen.")
+                LabeledSlider(title: "Player height", value: $settings.playerBottomInset, range: 0.08...0.32, step: 0.01) {
+                    "\(Int(($0 * 100).rounded()))%"
+                }
+                Text("Raises the music bar to leave room below for the login field. Applies to the interactive scene and screensaver; adjust for your display.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle("Automatically hide player after 3 seconds", isOn: $settings.idleAutoHidePlayer)
                     .font(.caption).foregroundStyle(.secondary)
             }
 
@@ -52,7 +59,7 @@ struct ScreenSaverSettingsPage: View {
                     Button {
                         environment.idleScreen.show()
                     } label: {
-                        Label("Show Idle Scene", systemImage: "play.rectangle")
+                        Label("Show Interactive Scene", systemImage: "play.rectangle")
                     }
                 }
             }

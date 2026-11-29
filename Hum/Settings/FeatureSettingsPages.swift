@@ -97,6 +97,7 @@ struct DesktopSettingsPage: View {
 
     var body: some View {
         SettingsPageScaffold(page: .desktop) {
+            GlassAppearanceSection(settings: settings, title: "Music bar · Liquid Glass")
             Section {
                 Picker("Live desktop", selection: $settings.desktopMode) {
                     ForEach(DesktopMode.allCases) { Text($0.displayName).tag($0) }

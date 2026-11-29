@@ -64,6 +64,8 @@ final class AppEnvironment {
             edgeGlow: settings.cinematicEdgeGlow,
             glowAppearance: settings.glowAppearance,
             showsPlayerBar: settings.idlePlayerBar,
+            playerBottomInset: settings.playerBottomInset,
+            glassAppearance: settings.glassAppearance,
             surfaceMaterial: settings.surfaceMaterial,
             displayEdgeProfiles: settings.displayEdgeProfiles,
             isPlaying: state?.isPlaying ?? false,

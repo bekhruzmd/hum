@@ -22,7 +22,7 @@ static half3 humHue(float h) {
 // pulse: 0…1 beat energy (flares on sung words).
 [[ stitchable ]] half4 humEdgeGlow(float2 position, half4 color, float2 size, float4 camera,
                                    float4 contour, float scale, float time, float intensity,
-                                   float4 glowColor, float4 look, float pulse) {
+                                   float4 glowColor, float4 look, float pulse, float bloomSpread) {
     if (intensity <= 0 || size.x <= 0 || size.y <= 0) return half4(0);
     float distance = edgeBox(position, float2(0), size, contour.x, contour.y);
     if (camera.z > 0 && camera.w > 0) {
@@ -39,22 +39,27 @@ static half3 humHue(float h) {
 
     // Map pixel position along the rectangular perimeter [0.0, 1.0)
     // Clockwise order: Top (L->R) -> Right (T->B) -> Bottom (R->L) -> Left (B->T)
-    float dTop = position.y;
-    float dBottom = size.y - position.y;
-    float dLeft = position.x;
-    float dRight = size.x - position.x;
+    // Project the pixel's ray onto the perimeter. Unlike nearest-edge mapping this
+    // stays continuous across corner diagonals, including the wide halo.
+    float2 ray = position - size * 0.5;
+    float reach = max(abs(ray.x) / (size.x * 0.5), abs(ray.y) / (size.y * 0.5));
+    float2 edge = clamp(size * 0.5 + ray / max(reach, 0.0001), float2(0), size);
+    float dTop = edge.y;
+    float dBottom = size.y - edge.y;
+    float dLeft = edge.x;
+    float dRight = size.x - edge.x;
     float minD = min(min(dTop, dBottom), min(dLeft, dRight));
 
     float totalPerimeter = max(1.0, 2.0 * (size.x + size.y));
     float s = 0.0;
     if (minD == dTop) {
-        s = position.x;
+        s = edge.x;
     } else if (minD == dRight) {
-        s = size.x + position.y;
+        s = size.x + edge.y;
     } else if (minD == dBottom) {
-        s = size.x + size.y + (size.x - position.x);
+        s = size.x + size.y + (size.x - edge.x);
     } else {
-        s = 2.0 * size.x + size.y + (size.y - position.y);
+        s = 2.0 * size.x + size.y + (size.y - edge.y);
     }
     float normS = fract(s / totalPerimeter);
 
@@ -74,7 +79,8 @@ static half3 humHue(float h) {
     // Trailing comet tail (extends behind the head along the direction of travel)
     // Travel direction is clockwise (increasing s), so tail is where s < headPos
     float tailDelta = fract(headPos - normS); // distance trailing behind head [0, 1)
-    float tailFactor = exp(-tailDelta / 0.22) * (1.0 - smoothstep(0.0, 0.45, tailDelta)) * 0.70;
+    float tailFactor = smoothstep(0.0, 0.025, tailDelta) * exp(-tailDelta / 0.22)
+        * (1.0 - smoothstep(0.0, 0.45, tailDelta)) * 0.70;
 
     // Contrast between the head and the rest of the perimeter:
     // The rest of the screen is dimmed (0.18 base brightness),
@@ -98,10 +104,12 @@ static half3 humHue(float h) {
     // Crisp inner bezel rim (0-8 pt)
     float rim = exp(-pow(inward / ((3.5 + boost * 1.5) * thickness), 2.0));
     // Saturated aura (8-40 pt)
-    float aura = exp(-inward / ((14.0 + boost * 8.0) * thickness)) * 0.90;
+    float spread = max(0.1, bloomSpread) * (1.0 + beat * 0.22);
+    float haloStrength = min(1.0, bloomSpread);
+    float aura = exp(-inward / ((14.0 + boost * 8.0) * thickness * spread)) * 0.90 * haloStrength;
     // Ambient bloom (30-100 pt)
-    float bloom = exp(-inward / ((40.0 + boost * 25.0) * thickness)) * 0.55;
-    float haze = exp(-inward / ((90.0 + boost * 40.0) * thickness)) * 0.25;
+    float bloom = exp(-inward / ((32.0 + boost * 20.0) * thickness * spread)) * 0.55 * haloStrength;
+    float haze = exp(-inward / ((70.0 + boost * 30.0) * thickness * spread)) * 0.16 * haloStrength;
 
     // Total glow at this pixel, modulated by travelingIntensity (head at full user intensity, rest dimmed)
     float baseGlow = (rim * 1.35 + aura + bloom + haze) * boost * visible;

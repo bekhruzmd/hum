@@ -22,7 +22,8 @@ struct DisplayEdgeGlow: View {
                     .float4(Float(color.r), Float(color.g), Float(color.b), 1.0),
                     .float4(appearance.style.shaderIndex, Float(appearance.speed), Float(appearance.thickness),
                             appearance.colorMode == .spectrum ? 1 : 0),
-                    .float(Float(min(1, max(0, pulse))))
+                    .float(Float(min(1, max(0, pulse * appearance.response)))),
+                    .float(Float(min(2.5, max(0, appearance.bloom))))
                 ))
                 .blendMode(.plusLighter)
                 .allowsHitTesting(false)
@@ -37,24 +38,32 @@ private final class EdgeGlowShaderBundle: NSObject {}
 /// Songs without synced lyrics get a gentle steady breath while playing.
 enum BeatPulse {
     static let decay: TimeInterval = 0.22
+    static let attack: TimeInterval = 0.045
+
+    /// A short, continuous attack avoids a full-brightness jump on every word onset.
+    static func envelope(age: TimeInterval) -> Double {
+        guard age >= 0, age.isFinite else { return 0 }
+        let rise = min(1, age / attack)
+        return rise * rise * (3 - 2 * rise) * exp(-max(0, age - attack) / decay)
+    }
 
     static func value(lines: [TimedLine], time: TimeInterval, isPlaying: Bool, followsLyrics: Bool = true) -> Double {
         guard isPlaying else { return 0 }
-        guard followsLyrics, !lines.isEmpty, let index = lines.activeIndex(at: time) else {
-            return breath(at: time)
-        }
-        var energy = 0.0
+        guard followsLyrics else { return breath(at: time) }
+        let bed = breath(at: time) * 0.35
+        guard !lines.isEmpty, let index = lines.activeIndex(at: time) else { return bed }
+        var remainder = 1.0
         for lineIndex in max(0, index - 1)...index {
             for word in lines[lineIndex].words where word.start <= time {
                 let age = time - word.start
-                if age < decay * 5 { energy += exp(-age / decay) }
+                remainder *= 1 - envelope(age: age)
             }
         }
-        // Long instrumental gaps fall back to the breath so the rim never goes dead.
-        return energy > 0.02 ? min(1, energy) : breath(at: time) * 0.6
+        // Blend continuously into the quiet bed, including long instrumental gaps.
+        return bed + (1 - bed) * (1 - remainder)
     }
 
     static func breath(at time: TimeInterval) -> Double {
-        0.25 + 0.25 * sin(time * 2 * .pi * 0.45)
+        0.18 + 0.12 * sin(time * 2 * .pi * 0.18)
     }
 }

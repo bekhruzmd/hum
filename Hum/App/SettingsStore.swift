@@ -23,6 +23,12 @@ final class SettingsStore {
     var menuBarLyrics: Bool { didSet { defaults.set(menuBarLyrics, forKey: "menuBarLyrics") } }
 
     /// Island, glass music player and lyrics control bar material.
+    var glassAppearance: GlassAppearance {
+        didSet { if let data = try? JSONEncoder().encode(glassAppearance) { defaults.set(data, forKey: "glassAppearance") } }
+    }
+    /// Space below the player, as a fraction of display height.
+    var playerBottomInset: Double { didSet { defaults.set(playerBottomInset, forKey: "playerBottomInset") } }
+    var idleAutoHidePlayer: Bool { didSet { defaults.set(idleAutoHidePlayer, forKey: "idleAutoHidePlayer") } }
     var surfaceMaterial: SurfaceMaterial { didSet { defaults.set(surfaceMaterial.rawValue, forKey: "surfaceMaterial") } }
 
     // Island
@@ -91,7 +97,10 @@ final class SettingsStore {
         tintWithAlbumColors = defaults.object(forKey: "tintWithAlbumColors") as? Bool ?? true
         lyricEffect = LyricEffectKind(rawValue: defaults.string(forKey: "lyricEffect") ?? "") ?? .karaokeFill
         menuBarLyrics = defaults.bool(forKey: "menuBarLyrics")
-        surfaceMaterial = SurfaceMaterial(rawValue: defaults.string(forKey: "surfaceMaterial") ?? "") ?? .frosted
+        glassAppearance = defaults.data(forKey: "glassAppearance").flatMap { try? JSONDecoder().decode(GlassAppearance.self, from: $0) } ?? .default
+        playerBottomInset = defaults.object(forKey: "playerBottomInset") as? Double ?? 0.18
+        idleAutoHidePlayer = defaults.bool(forKey: "idleAutoHidePlayer")
+        surfaceMaterial = SurfaceMaterial(rawValue: defaults.string(forKey: "surfaceMaterial") ?? "") ?? .liquidGlass
         islandEnabled = defaults.object(forKey: "islandEnabled") as? Bool ?? true
         islandShowsOverFullScreen = defaults.bool(forKey: "islandShowsOverFullScreen")
         islandShowsLyrics = defaults.object(forKey: "islandShowsLyrics") as? Bool ?? true

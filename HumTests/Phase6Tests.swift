@@ -222,6 +222,27 @@ final class ConstellationLayoutTests: XCTestCase {
         }
     }
 
+    func testStableSeedAndDenseStarDrift() {
+        let solo = TimedLine(id: 2, text: "Solo", start: 0, end: 2,
+                             words: [TimedWord(text: "Solo", start: 0, end: 2)], isEstimated: false)
+        // Fixed across launches, architectures, and the separate screensaver process.
+        XCTAssertEqual(ConstellationLayout.seed(for: solo), 7383768930440647129)
+        let words = (0..<40).map { TimedWord(text: "w\($0)", start: Double($0), end: Double($0 + 1)) }
+        let line = TimedLine(id: 42, text: words.map(\.text).joined(separator: " "),
+                             start: 0, end: 40, words: words, isEstimated: false)
+        let rect = CGRect(x: 0, y: 0, width: 320, height: 140)
+        let layout = ConstellationLayout(line: line, in: rect)
+        for time in stride(from: 0.0, through: 300.0, by: 0.5) {
+            var previousX: CGFloat = -1
+            for index in layout.stars.indices {
+                let point = layout.point(for: index, time: time)
+                XCTAssertTrue(rect.contains(point))
+                XCTAssertGreaterThan(point.x, previousX, "Drifting stars must not swap reading order")
+                previousX = point.x
+            }
+        }
+    }
+
     func testSingleWordAndEmptyWordLines() {
         let singleWord = TimedLine(id: 2, text: "Solo", start: 1.0, end: 2.0, words: [TimedWord(text: "Solo", start: 1.0, end: 1.5)], isEstimated: false)
         let rect = CGRect(x: 0, y: 0, width: 500, height: 300)

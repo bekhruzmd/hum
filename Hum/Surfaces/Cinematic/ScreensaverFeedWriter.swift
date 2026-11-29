@@ -77,6 +77,8 @@ final class ScreensaverFeedWriter {
             displayEdgeProfiles: environment.settings.displayEdgeProfiles,
             glowAppearance: environment.settings.glowAppearance,
             playerBar: environment.settings.idlePlayerBar,
+            playerBottomInset: environment.settings.playerBottomInset,
+            glassAppearance: environment.settings.glassAppearance,
             material: environment.settings.surfaceMaterial,
             artworkFile: nowPlaying.artworkImage == nil ? nil : nowPlaying.artworkData.map(Self.artworkFileName)
         )

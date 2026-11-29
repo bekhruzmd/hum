@@ -73,6 +73,8 @@ final class GlowAndIslandSettingsTests: XCTestCase {
         appearance.colorMode = .custom
         appearance.customColor = RGB(r: 0.1, g: 0.2, b: 0.3)
         appearance.style = .pulse
+        appearance.bloom = 2.1
+        appearance.response = 0.65
         let decoded = try JSONDecoder().decode(GlowAppearance.self, from: JSONEncoder().encode(appearance))
         XCTAssertEqual(decoded, appearance)
         XCTAssertEqual(decoded.color(for: .fallback), RGB(r: 0.1, g: 0.2, b: 0.3))
@@ -82,11 +84,38 @@ final class GlowAndIslandSettingsTests: XCTestCase {
     func testBeatPulseFlaresOnWordsAndRestsWhenPaused() {
         let lines = WordTimingEstimator.timedLines(from: LRCParser.parse("[00:10.00]one two three four"), trackDuration: 60)
         let first = lines[0].words[0].start
-        XCTAssertGreaterThan(BeatPulse.value(lines: lines, time: first + 0.01, isPlaying: true), 0.9)
+        XCTAssertGreaterThan(BeatPulse.value(lines: lines, time: first + 0.06, isPlaying: true), 0.9)
         XCTAssertEqual(BeatPulse.value(lines: lines, time: first + 0.01, isPlaying: false), 0)
         let withoutLyrics = BeatPulse.value(lines: [], time: 3, isPlaying: true)
         XCTAssertGreaterThanOrEqual(withoutLyrics, 0)
         XCTAssertLessThanOrEqual(withoutLyrics, 0.5)
+    }
+
+    func testOldGlowPreferencesKeepTheirLookAndGainBloomDefaults() throws {
+        let json = #"{"colorMode":"custom","customColor":{"r":0.1,"g":0.2,"b":0.3},"style":"pulse","speed":1.6,"thickness":0.7,"followsLyrics":false}"#
+        let value = try JSONDecoder().decode(GlowAppearance.self, from: Data(json.utf8))
+        XCTAssertEqual(value.colorMode, .custom)
+        XCTAssertEqual(value.style, .pulse)
+        XCTAssertEqual(value.speed, 1.6)
+        XCTAssertEqual(value.thickness, 0.7)
+        XCTAssertFalse(value.followsLyrics)
+        XCTAssertEqual(value.bloom, 1)
+        XCTAssertEqual(value.response, 1)
+    }
+
+    func testFlareIsContinuousAtOnsetsAndInstrumentalGaps() {
+        let lines = WordTimingEstimator.timedLines(from: LRCParser.parse("[00:10.00]one two\n[00:13.00]"), trackDuration: 30)
+        var previous = BeatPulse.value(lines: lines, time: 9, isPlaying: true)
+        for tick in 1...8_000 {
+            let time = 9 + Double(tick) / 1000
+            let energy = BeatPulse.value(lines: lines, time: time, isPlaying: true)
+            XCTAssertTrue((0...1).contains(energy))
+            XCTAssertLessThan(abs(energy - previous), 0.04, "Discontinuous flare at \(time)")
+            previous = energy
+        }
+        XCTAssertEqual(BeatPulse.envelope(age: -0.1), 0)
+        XCTAssertEqual(BeatPulse.envelope(age: 0), 0)
+        XCTAssertEqual(BeatPulse.envelope(age: BeatPulse.attack), 1, accuracy: 0.0001)
     }
 
     func testIslandSizesGrowAndGeometryAddsNotch() {
@@ -122,13 +151,54 @@ final class SurfaceMaterialTests: XCTestCase {
         XCTAssertNil(legacy.material)
     }
 
-    @MainActor func testSettingPersistsAndDefaultsToFrosted() throws {
+    @MainActor func testSettingPersistsAndDefaultsToLiquidGlass() throws {
         let suite = "hum.tests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = SettingsStore(defaults: defaults)
-        XCTAssertEqual(store.surfaceMaterial, .frosted)
+        XCTAssertEqual(store.surfaceMaterial, .liquidGlass)
         store.surfaceMaterial = .liquidGlass
         XCTAssertEqual(SettingsStore(defaults: defaults).surfaceMaterial, .liquidGlass)
+    }
+}
+
+@MainActor
+final class GlassAppearanceTests: XCTestCase {
+    func testPlayerClearancePersistsAndTravelsInSaverFeed() throws {
+        let suite = "HumTests.clearance.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsStore(defaults: defaults)
+        XCTAssertEqual(settings.playerBottomInset, 0.18)
+        settings.playerBottomInset = 0.27
+        let restored = SettingsStore(defaults: defaults)
+        XCTAssertEqual(restored.playerBottomInset, 0.27)
+        var feed = ScreensaverFeed()
+        feed.playerBottomInset = restored.playerBottomInset
+        let decoded = try JSONDecoder().decode(ScreensaverFeed.self, from: JSONEncoder().encode(feed))
+        XCTAssertEqual(decoded.playerBottomInset, 0.27)
+        feed.playerBottomInset = nil
+        let legacy = try JSONDecoder().decode(ScreensaverFeed.self, from: JSONEncoder().encode(feed))
+        XCTAssertNil(legacy.playerBottomInset)
+        XCTAssertEqual(CinematicSceneData().playerBottomInset, 0.18)
+    }
+
+    func testAppearancePersistsAndReachesSaverWithoutChangingOldFeedDefaults() throws {
+        let name = "HumGlassTests-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = SettingsStore(defaults: defaults)
+        XCTAssertFalse(settings.idleAutoHidePlayer)
+        settings.glassAppearance.clear = true
+        settings.glassAppearance.tintStrength = 0.65
+        settings.glassAppearance.cornerRadius = 32
+        let restored = SettingsStore(defaults: defaults)
+        XCTAssertEqual(restored.glassAppearance, settings.glassAppearance)
+        var feed = ScreensaverFeed()
+        feed.glassAppearance = restored.glassAppearance
+        let decoded = try JSONDecoder().decode(ScreensaverFeed.self, from: JSONEncoder().encode(feed))
+        XCTAssertEqual(decoded.glassAppearance, restored.glassAppearance)
+        XCTAssertNil(ScreensaverFeed().glassAppearance)
+        XCTAssertEqual(SurfaceMaterial.liquidGlass.resolved(reduceTransparency: true), .solid)
     }
 }

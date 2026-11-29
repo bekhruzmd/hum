@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Settings window: a translucent sidebar of features (with "Off" badges) and one page per
+/// The Settings window: a system sidebar of features (with "Off" badges) and one page per
 /// feature, in the style of System Settings.
 struct SettingsView: View {
     static let size = CGSize(width: 820, height: 600)
@@ -17,22 +17,23 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
+        // A system split view: on macOS 26 the sidebar is Apple's floating Liquid Glass sidebar,
+        // with native selection, keyboard navigation and accessibility.
+        NavigationSplitView {
             sidebar
-                .frame(width: Self.sidebarWidth)
-                .background(VisualEffectBackground(material: .sidebar))
-            Divider()
+                // The list's own minimum width is what the split view honors when hosted
+                // outside a SwiftUI scene; the column width alone left it at the default.
+                .frame(minWidth: Self.sidebarWidth)
+                .navigationSplitViewColumnWidth(Self.sidebarWidth)
+                .toolbar(removing: .sidebarToggle)
+        } detail: {
             page(selection)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .id(selection)
                 .transition(.opacity)
         }
-        // Fill whatever the window gives; the window owns the fixed size. A fixed frame here
-        // made AppKit add the title bar's height on top of it.
+        // Fill whatever the window gives; the window owns the fixed size.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(VisualEffectBackground(material: .windowBackground))
-        // Draw under the transparent title bar; the sidebar leaves room for the traffic lights.
-        .ignoresSafeArea()
         .animation(.easeOut(duration: 0.15), value: selection)
         .background { keyboardShortcuts }
     }
@@ -40,62 +41,62 @@ struct SettingsView: View {
     // MARK: Sidebar
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            // Room for the window's traffic lights.
-            Color.clear.frame(height: 38)
-
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search", text: $search)
-                    .textFieldStyle(.plain)
-                    .focused($searchFocused)
-                    .onSubmit { if let first = matches.first { selection = first } }
-                    .onExitCommand { search.isEmpty ? (searchFocused = false) : (search = "") }
-                if !search.isEmpty {
-                    Button { search = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Clear search")
+        List(selection: Binding<SettingsPage?>(get: { selection }, set: { if let page = $0 { selection = page } })) {
+            if visible(.nowPlaying) { row(.nowPlaying) }
+            let features = SettingsPage.features.filter(visible)
+            if !features.isEmpty {
+                Section("Features") {
+                    ForEach(features) { row($0) }
                 }
             }
-            .padding(.horizontal, 8)
-            .frame(height: 28)
-            .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .padding(.horizontal, 10)
-            .padding(.bottom, 8)
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    if visible(.nowPlaying) { row(.nowPlaying) }
-                    let features = SettingsPage.features.filter(visible)
-                    if !features.isEmpty {
-                        sectionLabel("Features")
-                        ForEach(features) { row($0) }
-                    }
-                    if visible(.general) {
-                        sectionLabel("Hum")
-                        row(.general)
-                    }
-                    if matches.isEmpty {
-                        VStack(spacing: 4) {
-                            Text("No Results").font(.system(size: 13, weight: .semibold))
-                            Text("Nothing matches “\(search)”.").font(.caption).foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 40)
-                    }
-                }
-                .padding(.horizontal, 10)
+            if visible(.general) {
+                Section("Hum") { row(.general) }
             }
-            .scrollIndicators(.never)
         }
+        .listStyle(.sidebar)
+        .safeAreaInset(edge: .top, spacing: 0) { searchField }
+        .overlay {
+            if matches.isEmpty {
+                VStack(spacing: 4) {
+                    Text("No Results").font(.system(size: 13, weight: .semibold))
+                    Text("Nothing matches “\(search)”.").font(.caption).foregroundStyle(.secondary)
+                }
+                .padding(.top, 40)
+                .frame(maxHeight: .infinity, alignment: .top)
+            }
+        }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Search", text: $search)
+                .textFieldStyle(.plain)
+                .focused($searchFocused)
+                .onSubmit { if let first = matches.first { selection = first } }
+                .onExitCommand { search.isEmpty ? (searchFocused = false) : (search = "") }
+            if !search.isEmpty {
+                Button { search = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 28)
+        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .padding(.horizontal, 10)
+        .padding(.top, 4)
+        .padding(.bottom, 6)
     }
 
     private var matches: [SettingsPage] { SettingsPage.allCases.filter(visible) }
 
     /// Sidebar order, for keyboard navigation.
     private static let order: [SettingsPage] = [.nowPlaying] + SettingsPage.features + [.general]
+
+    private static let shortcutPages = order.filter { $0 != .liquidGlass }
 
     /// ⌘F search, ⌘1–9 pages, ⌘↑/⌘↓ previous/next page, ⌘W or Esc close. Hum has no app
     /// menu (it lives in the menu bar), so these are wired here instead.
@@ -106,7 +107,7 @@ struct SettingsView: View {
             Button("") { if !searchFocused { environment.windows.closeSettings() } }.keyboardShortcut(.escape, modifiers: [])
             Button("") { step(-1) }.keyboardShortcut(.upArrow, modifiers: .command)
             Button("") { step(1) }.keyboardShortcut(.downArrow, modifiers: .command)
-            ForEach(Array(Self.order.prefix(9).enumerated()), id: \.offset) { index, page in
+            ForEach(Array(Self.shortcutPages.prefix(9).enumerated()), id: \.offset) { index, page in
                 Button("") { selection = page }
                     .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
             }
@@ -126,49 +127,25 @@ struct SettingsView: View {
         return page.title.lowercased().contains(query) || page.keywords.contains(query)
     }
 
-    private func sectionLabel(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 8)
-            .padding(.top, 12)
-            .padding(.bottom, 2)
-    }
-
     private func row(_ page: SettingsPage) -> some View {
-        let selected = selection == page
-        return Button {
-            selection = page
-        } label: {
-            HStack(spacing: 9) {
-                SettingsIconTile(page: page)
+        Label {
+            HStack {
                 Text(page.title)
-                    .font(.system(size: 13, weight: selected ? .semibold : .regular))
-                    .foregroundStyle(.primary)
                 Spacer(minLength: 4)
                 if isOff(page) {
-                    Text("Off")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
+                    Text("Off").foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 6)
-            .frame(height: 32)
-            .background {
-                if selected {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.primary.opacity(0.1))
-                }
-            }
-            .contentShape(Rectangle())
+        } icon: {
+            SettingsIconTile(page: page, size: 22)
         }
-        .buttonStyle(.plain)
+        .tag(page as SettingsPage?)
         .help(shortcutHint(page))
         .accessibilityLabel(page.title + (isOff(page) ? ", off" : ""))
-        .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 
     private func shortcutHint(_ page: SettingsPage) -> String {
-        guard let index = Self.order.firstIndex(of: page), index < 9 else { return page.title }
+        guard let index = Self.shortcutPages.firstIndex(of: page), index < 9 else { return page.title }
         return "\(page.title)  ⌘\(index + 1)"
     }
 
@@ -181,7 +158,7 @@ struct SettingsView: View {
         case .beatGlow: return !s.beatGlowEnabled
         case .sound: return !s.needleDropSound && !s.crackleSound
         case .screenSaver: return s.idleMinutes == 0 && !s.screensaverFeed
-        case .nowPlaying, .lyrics, .keys, .general: return false
+        case .nowPlaying, .lyrics, .keys, .general, .liquidGlass: return false
         }
     }
 
@@ -190,6 +167,7 @@ struct SettingsView: View {
     @ViewBuilder
     private func page(_ page: SettingsPage) -> some View {
         switch page {
+        case .liquidGlass: LiquidGlassSettingsPage(settings: environment.settings)
         case .nowPlaying: NowPlayingSettingsPage(environment: environment)
         case .island: IslandSettingsPage(settings: environment.settings)
         case .screenSaver: ScreenSaverSettingsPage(environment: environment)

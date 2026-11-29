@@ -35,6 +35,8 @@ final class SaverModel {
             edgeGlow: feed.edgeGlowIntensity,
             glowAppearance: feed.glowAppearance ?? .default,
             showsPlayerBar: feed.playerBar ?? true,
+            playerBottomInset: feed.playerBottomInset ?? 0.18,
+            glassAppearance: feed.glassAppearance ?? .default,
             surfaceMaterial: feed.material ?? .frosted,
             displayEdgeProfiles: feed.displayEdgeProfiles ?? [:],
             isPlaying: feed.isPlaying,

@@ -5,24 +5,15 @@ struct IslandSettingsPage: View {
 
     var body: some View {
         SettingsPageScaffold(page: .island) {
+            GlassAppearanceSection(settings: settings, title: "Island · Liquid Glass")
             Section {
                 FeatureToggleRow(title: "Island", caption: "Around the notch while music plays (a pill under the menu bar on other displays)",
                                  isOn: $settings.islandEnabled)
                 PreviewWell(height: 190) {
                     IslandPreview(motion: settings.islandMotion, size: settings.islandSize, showsBars: settings.islandShowsBars,
-                                  material: settings.surfaceMaterial)
+                                  material: settings.surfaceMaterial, appearance: settings.glassAppearance)
                 }
             }
-
-            Section {
-                MaterialPicker(selection: $settings.surfaceMaterial)
-            } header: {
-                Text("Material")
-            } footer: {
-                Text("Also used by the glass music player on the idle scene and screensaver, and by the lyrics window's controls.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            .disabled(!settings.islandEnabled)
 
             Section {
                 Picker("Open with", selection: $settings.islandTrigger) {
@@ -78,6 +69,7 @@ struct IslandPreview: View {
     let size: IslandSize
     let showsBars: Bool
     var material: SurfaceMaterial = .frosted
+    var appearance: GlassAppearance = .default
 
     @State private var open = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -99,10 +91,11 @@ struct IslandPreview: View {
             ZStack(alignment: .top) {
                 let shape = IslandShape(shoulder: (open ? 10 : 7) * scale, bottomRadius: (open ? 26 : 11) * scale)
                 ZStack {
-                    SurfaceBackground(material: material, shape: shape, darkening: material == .liquidGlass ? 0.25 : 0.5)
+                    SurfaceBackground(material: material, shape: shape, darkening: material == .liquidGlass ? 0.25 : 0.5, interactive: true, appearance: appearance)
                     shape.fill(LinearGradient(stops: [
-                        .init(color: .black, location: 0), .init(color: .black, location: 0.2),
-                        .init(color: .black.opacity(0.3), location: 0.45), .init(color: .clear, location: 1)
+                        .init(color: .black, location: 0),
+                        .init(color: .black, location: notch.height * scale / expanded.height),
+                        .init(color: .clear, location: (notch.height + 12) * scale / expanded.height)
                     ], startPoint: .top, endPoint: .bottom))
                     shape.fill(.black).opacity(open ? 0 : 1)
                 }
@@ -121,7 +114,7 @@ struct IslandPreview: View {
                 .mask(shape)
             }
             .frame(width: current.width, height: current.height)
-            .shadow(color: .black.opacity(open ? 0.35 : 0), radius: 14, y: 6)
+            .shadow(color: .black.opacity(open && material != .liquidGlass ? 0.35 : 0), radius: 14, y: 6)
             .animation(reduceMotion ? .easeOut(duration: 0.15) : (open ? motion.open : motion.close), value: open)
         }
         .environment(\.colorScheme, .dark)

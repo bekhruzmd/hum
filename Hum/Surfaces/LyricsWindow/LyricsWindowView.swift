@@ -66,6 +66,7 @@ struct LyricsWindowView: View {
                 if isHovering {
                     ControlBar(nowPlaying: nowPlaying, state: state, animate: environment.renderGate.canAnimate && environment.windows.canRenderLyrics,
                                material: settings.surfaceMaterial,
+                               glassAppearance: settings.glassAppearance,
                                hint: { action in
                                    action == .playPause ? "Space" : environment.hotkeyStore.bindings[action]?.displayString
                                })
@@ -297,6 +298,8 @@ private struct ControlBar: View {
     let state: PlaybackState
     let animate: Bool
     var material: SurfaceMaterial = .frosted
+    var glassAppearance: GlassAppearance = .default
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     var hint: (HotkeyAction) -> String? = { _ in nil }
 
     var body: some View {
@@ -306,10 +309,14 @@ private struct ControlBar: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(SurfaceBackground(material: material, shape: RoundedRectangle(cornerRadius: 14, style: .continuous),
-                                      darkening: 0, interactive: true, solidColor: Color(nsColor: .windowBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.08)))
-        .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
+        .humSurface(material: material, shape: RoundedRectangle(cornerRadius: 14, style: .continuous),
+                    darkening: 0, interactive: true, appearance: glassAppearance, solidColor: Color(nsColor: .windowBackgroundColor))
+        .overlay {
+            if material.resolved(reduceTransparency: reduceTransparency) != .liquidGlass {
+                RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.08))
+            }
+        }
+        .shadow(color: .black.opacity(material.resolved(reduceTransparency: reduceTransparency) == .liquidGlass ? 0 : 0.2), radius: 10, y: 4)
     }
 }
 

@@ -45,7 +45,7 @@ struct MusicBar: View {
                             Image(systemName: "chevron.down")
                                 .font(.system(size: 12, weight: .semibold))
                                 .frame(width: 42, height: 42)
-                                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
                         }
                         .buttonStyle(MusicBarButtonStyle())
                         .help("Collapse artwork")
@@ -58,7 +58,7 @@ struct MusicBar: View {
                             .font(.system(size: 13, weight: .semibold))
                         Text(data.track?.artist ?? "Play music in Spotify or Music")
                             .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.65))
+                            .foregroundStyle(.secondary)
                     }
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -73,12 +73,18 @@ struct MusicBar: View {
                                  isPlaying: data.isPlaying, animate: animate,
                                  position: data.playbackPosition, onSeek: actions?.seek)
 
+                if actions == nil {
+                    Text(data.isPlaying ? "Now playing" : "Paused")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(height: 34)
+                } else {
                 HStack(spacing: 0) {
                     control("shuffle", label: data.isShuffling == true ? "Turn shuffle off" : "Turn shuffle on",
                             size: 13, action: data.isShuffling == nil ? nil : actions?.shuffle)
-                        .foregroundStyle(.white.opacity(data.isShuffling == nil ? 0.25 : data.isShuffling == true ? 1 : 0.5))
+                        .foregroundStyle(.primary.opacity(data.isShuffling == nil ? 0.25 : data.isShuffling == true ? 1 : 0.5))
                         .overlay(alignment: .bottom) {
-                            if data.isShuffling == true { Circle().fill(.white).frame(width: 3, height: 3).offset(y: -1) }
+                            if data.isShuffling == true { Circle().fill(.primary).frame(width: 3, height: 3).offset(y: -1) }
                         }
                     Spacer(minLength: 0)
                     control("backward.fill", label: "Previous track", size: 17, action: actions?.previous)
@@ -89,30 +95,35 @@ struct MusicBar: View {
                     control("forward.fill", label: "Next track", size: 17, action: actions?.next)
                     Spacer(minLength: 0)
                     control("laptopcomputer", label: "Open \(actions?.playerName ?? "music player")", size: 14, action: actions?.openPlayer)
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(.secondary)
                 }
                 .frame(height: 34)
+                }
             }
             .padding(.horizontal, 14)
             .frame(width: Self.width, height: Self.cardHeight)
-            .background {
-                let shape = RoundedRectangle(cornerRadius: 21, style: .continuous)
-                SurfaceBackground(material: data.surfaceMaterial, shape: shape, darkening: 0.38)
+            .humSurface(material: data.surfaceMaterial,
+                        shape: RoundedRectangle(cornerRadius: min(38, max(12, data.glassAppearance.cornerRadius)), style: .continuous),
+                        interactive: actions != nil, appearance: data.glassAppearance)
+            .overlay {
+                let shape = RoundedRectangle(cornerRadius: min(38, max(12, data.glassAppearance.cornerRadius)), style: .continuous)
                 if data.surfaceMaterial.resolved(reduceTransparency: reduceTransparency) == .frosted {
                     shape.fill(LinearGradient(colors: [.white.opacity(0.08), .clear, .white.opacity(0.025)],
                                               startPoint: .topLeading, endPoint: .bottomTrailing))
                 }
+                if data.surfaceMaterial.resolved(reduceTransparency: reduceTransparency) != .liquidGlass {
                 shape.strokeBorder(LinearGradient(colors: [.white.opacity(isHovered ? 0.8 : 0.62), .white.opacity(0.18), .white.opacity(0.4)],
                                                   startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
                 shape.inset(by: 2).strokeBorder(.white.opacity(0.06), lineWidth: 0.5)
+                }
             }
-            .shadow(color: .black.opacity(0.3), radius: 18, y: 8)
+            .shadow(color: .black.opacity(data.surfaceMaterial.resolved(reduceTransparency: reduceTransparency) == .liquidGlass ? 0 : 0.3), radius: 18, y: 8)
             .onHover { hovering in
                 withAnimation(.easeOut(duration: 0.16)) { isHovered = actions != nil && hovering }
             }
         }
         .frame(width: Self.width)
-        .foregroundStyle(.white)
+        .foregroundStyle(.primary)
         .environment(\.colorScheme, .dark)
         .allowsHitTesting(actions != nil)
         .accessibilityElement(children: actions == nil ? .ignore : .contain)
@@ -132,8 +143,8 @@ struct MusicBar: View {
                 if let artwork = data.artwork {
                     Image(nsImage: artwork).resizable().aspectRatio(contentMode: .fill)
                 } else {
-                    Rectangle().fill(.white.opacity(0.06))
-                        .overlay(Image(systemName: "music.note").font(.system(size: size * 0.35)).foregroundStyle(.white.opacity(0.4)))
+                    Rectangle().fill(.quaternary)
+                        .overlay(Image(systemName: "music.note").font(.system(size: size * 0.35)).foregroundStyle(.tertiary))
                 }
             }
             .frame(width: size, height: size)
@@ -197,8 +208,8 @@ private struct MusicBarProgress: View {
                 Text(Self.format(fraction * total)).frame(width: 29, alignment: .leading)
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.22))
-                        Capsule().fill(.white.opacity(0.92)).frame(width: proxy.size.width * fraction)
+                        Capsule().fill(.quaternary)
+                        Capsule().fill(.primary).frame(width: proxy.size.width * fraction)
                     }
                     .frame(height: dragFraction != nil || isHovered ? 5 : 3)
                     .frame(maxHeight: .infinity)
@@ -220,7 +231,7 @@ private struct MusicBarProgress: View {
                 Text("−" + Self.format((1 - fraction) * total)).frame(width: 35, alignment: .trailing)
             }
             .font(.system(size: 9, weight: .medium).monospacedDigit())
-            .foregroundStyle(.white.opacity(0.7))
+            .foregroundStyle(.secondary)
             .frame(height: 18)
         }
         .onChange(of: identity) { _, _ in dragFraction = nil }

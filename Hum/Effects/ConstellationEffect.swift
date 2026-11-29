@@ -1,9 +1,8 @@
 import SwiftUI
 
 /// Each sung word lands as a star with a small label; thin lines link it to the words before,
-/// so the line draws a constellation as it's sung. The current word gets a slowly turning
-/// sparkle reticle and appears large beside its star. The previous line's constellation stays
-/// faintly on the left while the new one grows on the right.
+/// so the line draws a constellation as it's sung. The active star catches light while the
+/// current word stays in a reserved reading area below the star map.
 ///
 /// Stars are drawn in one `Canvas` (no per-word views). Word labels are Canvas symbols,
 /// so SwiftUI lays each out once per line instead of resolving text on every frame.
@@ -311,14 +310,18 @@ struct ConstellationLayout {
         return CGPoint(x: star.basePoint.x + swayX, y: star.basePoint.y + swayY)
     }
 
+    /// FNV-1a, stable across processes: the app and screensaver draw the same sky.
+    static func seed(for line: TimedLine) -> UInt64 {
+        "\(line.id)\u{1F}\(line.displayText)".utf8.reduce(14_695_981_039_346_656_037) {
+            ($0 ^ UInt64($1)) &* 1_099_511_628_211
+        }
+    }
+
     /// - Parameter rect: the area the stars may occupy.
     init(line: TimedLine, in rect: CGRect) {
         let count = max(1, line.words.count)
         // Hash the line ID along with the text hash so repeating line IDs with different words produce fresh layouts
-        var textHasher = Hasher()
-        textHasher.combine(line.id)
-        textHasher.combine(line.displayText)
-        let seed = UInt64(truncatingIfNeeded: textHasher.finalize())
+        let seed = Self.seed(for: line)
         var rng = SeededRandom(seed: seed)
 
         // 50% chance of authentic astronomical constellation, 50% chance of procedural freestyle constellation
@@ -419,10 +422,13 @@ struct ConstellationLayout {
         for i in 0..<count {
             let phase = Double(rng.next(in: 0...6.28))
             let sizeMul = Double(rng.next(in: 0.8...1.35))
-            let driftSpeedX = Double(rng.next(in: 1.0...2.2))
-            let driftSpeedY = Double(rng.next(in: 0.8...1.9))
-            let driftAmpX = CGFloat(rng.next(in: 6.0...14.0))
-            let driftAmpY = CGFloat(rng.next(in: 6.0...14.0))
+            let driftSpeedX = Double(rng.next(in: 0.22...0.42))
+            let driftSpeedY = Double(rng.next(in: 0.18...0.36))
+            // Keep even dense lines in order; drift scales down with the view.
+            let neighborGap = min(i > 0 ? basePoints[i].x - basePoints[i - 1].x : rect.width,
+                                  i + 1 < count ? basePoints[i + 1].x - basePoints[i].x : rect.width)
+            let driftAmpX = min(max(0, neighborGap) * 0.16, rect.width * 0.008) * CGFloat(rng.next(in: 0.6...1))
+            let driftAmpY = rect.height * CGFloat(rng.next(in: 0.012...0.025))
             let phaseX = Double(rng.next(in: 0...6.28))
             let phaseY = Double(rng.next(in: 0...6.28))
 
@@ -457,9 +463,9 @@ struct ConstellationRenderer {
             x: font * 0.6,
             y: font * 0.6,
             width: max(0, size.width - font * 1.2),
-            height: size.height * 0.68
+            height: size.height * 0.58
         )
-        let layout = ConstellationLayout(line: context.line, in: starBand)
+        let layout = ConstellationLayoutCache.layout(for: context.line, in: starBand)
         drawConstellationBadge(name: layout.constellationName, in: starBand, canvas: &canvas)
         drawLive(with: layout, in: starBand, canvas: &canvas)
     }
@@ -474,26 +480,6 @@ struct ConstellationRenderer {
 
     // MARK: Lines
 
-    private func drawFinished(_ line: TimedLine, in rect: CGRect, opacity: Double, canvas: inout GraphicsContext) {
-        let layout = ConstellationLayout(line: line, in: rect)
-        var inner = canvas
-        inner.opacity = opacity
-        for (index, star) in layout.stars.enumerated() {
-            let pt = layout.point(for: index, time: context.time)
-            if index > 0 {
-                let prevPt = layout.point(for: index - 1, time: context.time)
-                link(prevPt, pt, amount: 1, alpha: 0.7, canvas: &inner)
-            }
-            for extra in star.extraLinks {
-                if layout.stars.indices.contains(extra) {
-                    let extraPt = layout.point(for: extra, time: context.time)
-                    link(extraPt, pt, amount: 1, alpha: 0.35, canvas: &inner)
-                }
-            }
-            dot(at: pt, radius: font * 0.09 * star.sizeMultiplier, alpha: 1, canvas: &inner)
-        }
-    }
-
     private func drawLive(with layout: ConstellationLayout, in rect: CGRect, canvas: inout GraphicsContext) {
         let line = context.line
         guard !line.words.isEmpty else {
@@ -503,6 +489,11 @@ struct ConstellationRenderer {
             return
         }
         let current = context.currentWordIndex
+        // A faint map gives the eye somewhere to land before the first word is sung.
+        for index in layout.stars.indices {
+            let point = layout.point(for: index, time: context.time)
+            dot(at: point, radius: font * 0.055, alpha: 0.18, canvas: &canvas)
+        }
 
         for (index, star) in layout.stars.enumerated() {
             let appear = appearance(of: index)
@@ -526,11 +517,11 @@ struct ConstellationRenderer {
             let pt = layout.point(for: index, time: context.time)
             let pop = 1 + 0.5 * max(0, 1 - appear * 2.5)
             // Organic micro-twinkle
-            let twinkle = 0.92 + 0.16 * sin(context.time * 2.5 + star.phase)
+            let twinkle = 0.96 + 0.04 * sin(context.time * 1.2 + star.phase)
             let radius = font * 0.12 * pop * star.sizeMultiplier * twinkle
             dot(at: pt, radius: radius, alpha: min(1, appear * 2), canvas: &canvas)
             if index != current {
-                label(index, at: pt, alpha: min(0.75, appear * 1.5), occupied: &labelBounds, canvas: &canvas)
+                label(index, at: star.basePoint, alpha: min(0.75, appear * 1.5), occupied: &labelBounds, canvas: &canvas)
             }
         }
         if let current, layout.stars.indices.contains(current) {
@@ -541,14 +532,15 @@ struct ConstellationRenderer {
             let focus = CGPoint(x: origin.x + (point.x - origin.x) * travel,
                                 y: origin.y + (point.y - origin.y) * travel)
             reticle(at: focus, appear: max(0.65, appear), canvas: &canvas)
-            bigWord(near: point, appear: appear, canvas: &canvas)
+            bigWord(appear: appear, canvas: &canvas)
         }
     }
 
-    /// 0…1 over the first 0.35 s of a word.
+    /// Fast phrases complete their reveal before the next word arrives.
     private func appearance(of index: Int) -> Double {
-        let start = context.line.words[index].start
-        return min(1, max(0, (context.time - start) / 0.35))
+        let word = context.line.words[index]
+        let duration = min(0.22, max(0.06, (word.end - word.start) * 0.45))
+        return min(1, max(0, (context.time - word.start) / duration))
     }
 
     private func ease(_ t: Double) -> Double {
@@ -564,13 +556,16 @@ struct ConstellationRenderer {
         var path = Path()
         path.move(to: a)
         path.addLine(to: end)
-        canvas.stroke(path, with: .color(ink.opacity(alpha)), lineWidth: max(0.75, font * 0.045))
+        canvas.stroke(path, with: .color(context.palette.highlight.opacity(alpha * 0.12)),
+                      style: StrokeStyle(lineWidth: max(2, font * 0.12), lineCap: .round))
+        canvas.stroke(path, with: .color(ink.opacity(alpha * 0.75)),
+                      style: StrokeStyle(lineWidth: max(0.6, font * 0.025), lineCap: .round))
     }
 
     private func dot(at point: CGPoint, radius: CGFloat, alpha: Double, canvas: inout GraphicsContext) {
         let rect = CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)
         canvas.fill(Path(ellipseIn: rect.insetBy(dx: -radius * 1.5, dy: -radius * 1.5)),
-                    with: .radialGradient(Gradient(colors: [ink.opacity(0.35 * alpha), .clear]),
+                    with: .radialGradient(Gradient(colors: [context.palette.highlight.opacity(0.5 * alpha), .clear]),
                                           center: point, startRadius: 0, endRadius: radius * 2.5))
         canvas.fill(Path(ellipseIn: rect), with: .color(ink.opacity(alpha)))
     }
@@ -589,25 +584,17 @@ struct ConstellationRenderer {
         layer.draw(symbol, at: CGPoint(x: point.x, y: point.y + font * 0.3), anchor: .top)
     }
 
-    /// Thin ring, crosshair and a slowly turning four-point sparkle.
+    /// A luminous focus with a quiet halo; the lyric remains the dominant element.
     private func reticle(at point: CGPoint, appear: Double, canvas: inout GraphicsContext) {
-        let scale = 0.6 + 0.4 * ease(appear)
-        let radius = font * 0.7 * scale
-        let lineWidth = max(0.75, font * 0.05)
-        canvas.stroke(Path(ellipseIn: CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)),
-                      with: .color(ink.opacity(0.9 * appear)), lineWidth: lineWidth)
-        var cross = Path()
-        let reach = radius * 1.5
-        cross.move(to: CGPoint(x: point.x - reach, y: point.y))
-        cross.addLine(to: CGPoint(x: point.x + reach, y: point.y))
-        cross.move(to: CGPoint(x: point.x, y: point.y - reach))
-        cross.addLine(to: CGPoint(x: point.x, y: point.y + reach))
-        canvas.stroke(cross, with: .color(ink.opacity(0.55 * appear)), lineWidth: lineWidth * 0.7)
-
+        let radius = font * (0.32 + 0.12 * ease(appear))
+        canvas.fill(Path(ellipseIn: CGRect(x: point.x - radius * 3, y: point.y - radius * 3,
+                                          width: radius * 6, height: radius * 6)),
+                    with: .radialGradient(Gradient(colors: [context.palette.highlight.opacity(0.48 * appear), .clear]),
+                                          center: point, startRadius: 0, endRadius: radius * 3))
         var sparkle = canvas
         sparkle.translateBy(x: point.x, y: point.y)
-        sparkle.rotate(by: .radians(context.time * 0.8))
-        sparkle.fill(Self.sparklePath(radius: radius * 0.75), with: .color(ink.opacity(appear)))
+        sparkle.rotate(by: .radians(context.time * 0.12))
+        sparkle.fill(Self.sparklePath(radius: radius), with: .color(ink.opacity(appear)))
     }
 
     private static func sparklePath(radius: CGFloat) -> Path {
@@ -623,18 +610,38 @@ struct ConstellationRenderer {
         return path
     }
 
-    private func bigWord(near point: CGPoint, appear: Double, canvas: inout GraphicsContext) {
+    private func bigWord(appear: Double, canvas: inout GraphicsContext) {
         guard let symbol = canvas.resolveSymbol(id: Self.bigWordTag) else { return }
         let scale = min(1, max(1, size.width - font * 0.4) / max(1, symbol.size.width))
         let measured = CGSize(width: symbol.size.width * scale, height: symbol.size.height * scale)
-        var origin = CGPoint(x: point.x - font * 0.3, y: point.y + font * 0.55 + CGFloat(1 - ease(appear)) * font * 0.3)
-        origin.x = max(font * 0.2, min(origin.x, size.width - measured.width - font * 0.2))
-        origin.y = min(origin.y, size.height - measured.height)
+        let origin = CGPoint(x: (size.width - measured.width) / 2,
+                             y: size.height - measured.height - font * 0.12)
         var glow = canvas
         glow.opacity = ease(appear)
         glow.addFilter(.shadow(color: context.palette.highlight.opacity(0.6 * appear), radius: font * 0.4))
         glow.translateBy(x: origin.x, y: origin.y)
         glow.scaleBy(x: scale, y: scale)
         glow.draw(symbol, at: .zero, anchor: .topLeading)
+    }
+}
+
+/// Bounded, thread-safe cache: constellation generation is per line/size, never per frame.
+private enum ConstellationLayoutCache {
+    private final class Entry: NSObject {
+        let layout: ConstellationLayout
+        init(_ layout: ConstellationLayout) { self.layout = layout }
+    }
+    private static let cache: NSCache<NSString, Entry> = {
+        let cache = NSCache<NSString, Entry>()
+        cache.countLimit = 64
+        return cache
+    }()
+
+    static func layout(for line: TimedLine, in rect: CGRect) -> ConstellationLayout {
+        let key = "\(ConstellationLayout.seed(for: line))-\(line.words.count)-\(rect)" as NSString
+        if let entry = cache.object(forKey: key) { return entry.layout }
+        let layout = ConstellationLayout(line: line, in: rect)
+        cache.setObject(Entry(layout), forKey: key)
+        return layout
     }
 }

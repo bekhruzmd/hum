@@ -240,10 +240,32 @@ struct GlowAppearance: Codable, Equatable, Sendable {
     var speed: Double = 1
     /// Width multiplier for the light's falloff, 0.5…2.5.
     var thickness: Double = 1
+    /// Spread of the soft halo, independently of the sharp light strip.
+    var bloom: Double = 1
+    /// Strength of lyric flares, 0…2.
+    var response: Double = 1
     /// Flare on each sung word (from lyric word timings).
     var followsLyrics = true
 
     static let `default` = GlowAppearance()
+
+    init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case colorMode, customColor, style, speed, thickness, bloom, response, followsLyrics
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        colorMode = try values.decodeIfPresent(GlowColorMode.self, forKey: .colorMode) ?? .album
+        customColor = try values.decodeIfPresent(RGB.self, forKey: .customColor) ?? RGB(r: 0.45, g: 0.62, b: 1)
+        style = try values.decodeIfPresent(GlowStyle.self, forKey: .style) ?? .orbit
+        speed = try values.decodeIfPresent(Double.self, forKey: .speed) ?? 1
+        thickness = try values.decodeIfPresent(Double.self, forKey: .thickness) ?? 1
+        bloom = try values.decodeIfPresent(Double.self, forKey: .bloom) ?? 1
+        response = try values.decodeIfPresent(Double.self, forKey: .response) ?? 1
+        followsLyrics = try values.decodeIfPresent(Bool.self, forKey: .followsLyrics) ?? true
+    }
 
     /// The solid color to use with `palette` (spectrum is computed in the shader).
     func color(for palette: AlbumPalette) -> RGB {
@@ -282,5 +304,27 @@ enum SurfaceMaterial: String, CaseIterable, Identifiable, Codable, Sendable {
         if reduceTransparency { return .solid }
         if self == .liquidGlass && !Self.isLiquidGlassAvailable { return .frosted }
         return self
+    }
+}
+
+struct GlassAppearance: Codable, Equatable, Sendable {
+    var clear = false
+    var tint = RGB(r: 0.35, g: 0.55, b: 1)
+    var tintStrength = 0.0
+    var darkening = 0.0
+    var interactive = true
+    var cornerRadius = 24.0
+    static let `default` = GlassAppearance()
+    static var clearMedia: GlassAppearance {
+        var appearance = GlassAppearance()
+        appearance.clear = true
+        appearance.darkening = 0.3
+        return appearance
+    }
+
+    /// Regular glass supplies its own adaptive contrast; Clear needs a dimming layer.
+    var backdropOpacity: Double {
+        let value = darkening.isFinite ? min(0.8, max(0, darkening)) : 0
+        return clear ? max(0.3, value) : value
     }
 }

@@ -42,13 +42,6 @@ final class HumSaverView: ScreenSaverView {
         }
     }
 
-    // Allow clicks to reach the SwiftUI music bar controls instead of dismissing the saver.
-    override func mouseDown(with event: NSEvent) {
-        // Let SwiftUI handle it; don't call super (which would dismiss the screensaver).
-    }
-    override func mouseUp(with event: NSEvent) {}
-    override func mouseDragged(with event: NSEvent) {}
-
     deinit {
         if let stopObserver {
             DistributedNotificationCenter.default().removeObserver(stopObserver)
@@ -79,6 +72,6 @@ private struct SaverRoot: View {
     let model: SaverModel
 
     var body: some View {
-        CinematicScene(data: model.sceneData, animate: true, playerActions: nil)
+        CinematicScene(data: model.sceneData, animate: model.isRunning, playerActions: nil)
     }
 }

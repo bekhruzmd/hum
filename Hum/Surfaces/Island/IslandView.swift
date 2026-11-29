@@ -94,23 +94,24 @@ struct IslandView: View {
         let bandStop = min(0.6, band / max(1, height))
         let material = environment.settings.surfaceMaterial.resolved(reduceTransparency: reduceTransparency)
         ZStack {
-            SurfaceBackground(material: material, shape: shape, darkening: material == .liquidGlass ? 0.25 : 0.5)
-            if material != .solid {
+            SurfaceBackground(material: material, shape: shape, darkening: material == .liquidGlass ? 0.25 : 0.5, interactive: true, appearance: environment.settings.glassAppearance)
+            if material != .solid && geometry.hasNotch {
                 // Solid black where the island meets the notch, easing into the material below.
                 shape.fill(LinearGradient(stops: [
                     .init(color: .black, location: 0),
                     .init(color: .black, location: bandStop),
-                    .init(color: .black.opacity(material == .liquidGlass ? 0.25 : 0.35), location: min(1, bandStop + 0.25)),
-                    .init(color: .clear, location: 1)
+                    .init(color: .clear, location: min(1, bandStop + 12 / max(1, height)))
                 ], startPoint: .top, endPoint: .bottom))
-                // Light catching the lower edge.
+            }
+            if material == .frosted {
+                // Frosted fallback only: native glass supplies its own edge lighting.
                 shape.stroke(LinearGradient(colors: [.clear, .clear, .white.opacity(0.16)],
                                             startPoint: .top, endPoint: .bottom), lineWidth: 1)
             }
             // Closed: solid black, indistinguishable from the notch.
             shape.fill(.black).opacity(open ? 0 : 1)
         }
-        .shadow(color: .black.opacity(open ? 0.35 : (geometry.hasNotch ? 0 : 0.3)), radius: open ? 22 : 8, y: open ? 10 : 3)
+        .shadow(color: .black.opacity(material == .liquidGlass && open ? 0 : open ? 0.35 : (geometry.hasNotch ? 0 : 0.3)), radius: open ? 22 : 8, y: open ? 10 : 3)
     }
 
     /// Vertical drags pull the island open or push it closed; horizontal drags are left to the scrubber.
@@ -229,9 +230,9 @@ private struct IslandOpenContent: View {
             } label: {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(.secondary)
                     .frame(width: 24, height: 24)
-                    .background(.white.opacity(0.12), in: Circle())
+                    .background(.quaternary, in: Circle())
                     .contentShape(Circle())
             }
             .buttonStyle(MusicBarButtonStyle())
@@ -261,7 +262,7 @@ private struct IslandPageDots: View {
             ForEach(IslandPage.allCases, id: \.rawValue) { item in
                 Button { select(item) } label: {
                     Capsule()
-                        .fill(.white.opacity(item == page ? 0.95 : 0.35))
+                        .fill(item == page ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
                         .frame(width: item == page ? 16 : 6, height: 6)
                         .frame(height: 20)
                         .contentShape(Rectangle())
@@ -290,10 +291,10 @@ private struct IslandPlayerPage: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.track.title)
                         .font(.system(size: size.titleSize, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                     Text(state.track.artist)
                         .font(.system(size: size.titleSize - 2, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.62))
+                        .foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -334,7 +335,7 @@ private struct IslandPlayerPage: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: size + 14, height: size + 10)
                 .contentShape(Rectangle())
@@ -364,8 +365,8 @@ private struct IslandProgress: View {
                 GeometryReader { proxy in
                     let active = dragFraction != nil || isHovered
                     ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.22))
-                        Capsule().fill(.white.opacity(0.9)).frame(width: max(0, proxy.size.width * fraction))
+                        Capsule().fill(.quaternary)
+                        Capsule().fill(.primary).frame(width: max(0, proxy.size.width * fraction))
                     }
                     .frame(height: active ? 6 : 4)
                     .frame(maxHeight: .infinity)
@@ -388,7 +389,7 @@ private struct IslandProgress: View {
                     .frame(width: 34, alignment: .trailing)
             }
             .font(.system(size: 11, weight: .semibold).monospacedDigit())
-            .foregroundStyle(.white.opacity(0.62))
+            .foregroundStyle(.secondary)
         }
         .accessibilityElement()
         .accessibilityLabel("Playback position")
@@ -427,7 +428,7 @@ private struct IslandLyricsPage: View {
                     if index + 1 < lines.count {
                         Text(lines[index + 1].displayText)
                             .font(.system(size: fontSize * 0.72, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.42))
+                            .foregroundStyle(.tertiary)
                             .lineLimit(1)
                             .id("next-\(index)")
                             .transition(.opacity)
@@ -435,7 +436,7 @@ private struct IslandLyricsPage: View {
                 } else {
                     Text(lines.isEmpty ? "No synced lyrics for this song" : "♪")
                         .font(.system(size: fontSize * 0.8, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(.secondary)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

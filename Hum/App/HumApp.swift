@@ -18,6 +18,8 @@ struct HumApp: App {
             CommandGroup(after: .windowArrangement) {
                 Button("Show Mini Player") { AppEnvironment.shared.windows.showMiniPlayer() }
                     .keyboardShortcut("m", modifiers: [.command, .shift])
+                Button("Show Interactive Scene") { AppEnvironment.shared.idleScreen.show() }
+                    .keyboardShortcut("i", modifiers: [.command, .shift])
                 Button("Show Live Scene") { AppEnvironment.shared.windows.showCinematicPreview() }
                     .keyboardShortcut("l", modifiers: [.command, .shift])
             }

@@ -37,7 +37,7 @@ struct MenuBarContent: View {
         Button(windows.isLyricsVisible ? "Hide Lyrics Window" : "Show Lyrics Window") { windows.toggleLyrics() }
             .globalShortcut(keys[.showLyrics])
         Button(windows.isMiniPlayerVisible ? "Hide Mini Player" : "Show Mini Player") { windows.toggleMiniPlayer() }
-        Button("Start Idle Scene") { environment.idleScreen.show() }
+        Button("Show Interactive Scene") { environment.idleScreen.show() }
             .globalShortcut(keys[.idleScreen])
 
         Divider()

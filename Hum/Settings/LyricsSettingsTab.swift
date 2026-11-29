@@ -6,6 +6,7 @@ struct LyricsSettingsTab: View {
 
     var body: some View {
         Form {
+            GlassAppearanceSection(settings: settings, title: "Lyrics controls · Liquid Glass")
             Section {
                 Picker("Animation effect", selection: $settings.lyricEffect) {
                     ForEach(LyricEffectKind.allCases) { Text($0.displayName).tag($0) }

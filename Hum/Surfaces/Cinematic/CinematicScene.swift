@@ -21,6 +21,8 @@ struct CinematicSceneData {
     var glowAppearance: GlowAppearance = .default
     /// Show the glass player. Interactive only when the scene is given `playerActions`.
     var showsPlayerBar = true
+    var playerBottomInset: Double = 0.18
+    var glassAppearance: GlassAppearance = .default
     var surfaceMaterial: SurfaceMaterial = .frosted
     var displayEdgeProfiles: [String: DisplayEdgeProfile] = [:]
     var isPlaying = false
@@ -100,7 +102,7 @@ struct CinematicScene: View {
                         .scaleEffect(scale, anchor: .bottom)
                         .frame(width: MusicBar.width * scale)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        .padding(.bottom, unit * 0.045)
+                        .padding(.bottom, size.height * playerBottomInset)
                         .opacity(playerBarVisible ? 1 : 0)
                         .offset(y: playerBarVisible ? 0 : unit * 0.03)
                         .allowsHitTesting(playerBarVisible)
@@ -155,6 +157,18 @@ struct CinematicScene: View {
             .shadow(color: .black.opacity(0.8), radius: 8)
     }
 
+    private var playerBottomInset: Double {
+        data.playerBottomInset.isFinite ? min(0.32, max(0.08, data.playerBottomInset)) : 0.18
+    }
+
+    /// Keep the reading area above the raised player, including short displays.
+    private func lyricCenter(size: CGSize, unit: CGFloat) -> CGFloat {
+        guard data.showsPlayerBar, data.track != nil else { return size.height * 0.55 }
+        let playerHeight = MusicBar.cardHeight * min(1, max(0.25, unit / 720))
+        return max(size.height * 0.25,
+                   min(size.height * 0.55, size.height * (1 - playerBottomInset - 0.22) - playerHeight))
+    }
+
     @ViewBuilder
     private func lyrics(size: CGSize, unit: CGFloat) -> some View {
         if !data.lines.isEmpty {
@@ -162,7 +176,8 @@ struct CinematicScene: View {
                 let index = data.lines.activeIndex(at: data.lyricTime(timeline.date))
                 ZStack {
                     if let index {
-                        LiveLyricEffect(kind: data.effect, line: data.lines[index], palette: .fallback,
+                        LiveLyricEffect(kind: data.effect, line: data.lines[index],
+                                        palette: data.look == .album ? data.palette : .fallback,
                                         fontSize: unit * 0.035, alignment: .center,
                                         isPlaying: animate && data.isPlaying,
                                         previous: index > 0 ? data.lines[index - 1] : nil,
@@ -180,7 +195,7 @@ struct CinematicScene: View {
             }
             .frame(width: size.width * 0.88)
             .shadow(color: .black.opacity(0.65), radius: 6)
-            .position(x: size.width * 0.5, y: size.height * 0.55)
+            .position(x: size.width * 0.5, y: lyricCenter(size: size, unit: unit))
         } else {
             VStack(spacing: unit * 0.015) {
                 Text(data.track?.title ?? "A little space to listen.")
@@ -194,7 +209,7 @@ struct CinematicScene: View {
             .multilineTextAlignment(.center)
             .frame(width: size.width * 0.7)
             .shadow(color: .black, radius: 10)
-            .position(x: size.width * 0.5, y: size.height * 0.55)
+            .position(x: size.width * 0.5, y: lyricCenter(size: size, unit: unit))
         }
     }
 

@@ -105,7 +105,7 @@ struct BeatGlowView: View {
                 let lyricTime = nowPlaying.playbackState.map { environment.lyricTime($0, at: timeline.date) } ?? 0
                 DisplayEdgeGlow(
                     contour: display.resolved(settings.displayEdgeProfiles[display.id] ?? .init(), in: proxy.size),
-                    time: timeline.date.timeIntervalSince(start),
+                    time: reduceMotion ? 0 : timeline.date.timeIntervalSince(start),
                     intensity: settings.beatGlowIntensity,
                     color: appearance.color(for: nowPlaying.palette),
                     appearance: appearance,

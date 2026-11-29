@@ -253,3 +253,68 @@ the ♪ in the menu bar.
 - [ ] Drag the artwork (lyrics window header or Settings › Now Playing) to the Desktop → a PNG named
       after the song. Drag a lyric line into Notes → the text.
 - [ ] Lyrics window: ⌘W hides it; hovering the controls shows their shortcuts.
+
+## Native Liquid Glass and interactive scene — build 6
+
+- General → Appearance offers native macOS Liquid Glass with Regular/Clear, custom tint,
+  tint strength, darkening, pointer response and player corner radius, plus a live sample.
+  The settings propagate to the player, island, lyrics controls and shared screensaver feed.
+  Older macOS uses Frosted; Reduce Transparency uses Solid.
+- Show Interactive Scene (⇧⌘I) opens Hum's fullscreen music scene. Controls stay visible by
+  default; optional three-second hiding is in Screen Saver settings. Space toggles playback,
+  arrow keys change tracks, Escape or Exit closes the scene. System lock stays above Hum.
+- The actual macOS saver displays status instead of inactive transport buttons. Mouse overrides
+  that misleadingly claimed to prevent the system saver from dismissing were removed.
+- Verify glass over light/dark album art, collapsed/expanded cover, repeated play/pause/seek,
+  keyboard controls, exit and auto-hide setting. Provider availability still governs lyrics.
+
+## Stars and Beat Glow — build 7
+
+- Constellations use a process-stable seed, a bounded layout cache and slow, size-aware drift.
+  The current word has a reserved reading area below the map; labels stay still, while the
+  sung star gets a soft highlight. Fast words reveal within their duration.
+- Beat Glow has independent Soft Bloom and Flare Strength sliders. The orbit halo is continuous
+  at corner diagonals and the head/tail join. Flares rise over 45 ms and fade into a gentle bed
+  without jumping at the start/end of vocal passages. These follow lyric timings, not captured audio.
+- All 86 tests passed, including old preference decoding, onset/gap continuity, stable layout
+  seeds and dense star order during drift.
+- Manual: compare a slow phrase and rapid words, pause/resume/seek, change bloom from Off to 2.5×,
+  compare Orbit/Pulse/Steady, and check the glow around the camera housing. Verify Reduce Motion
+  removes travel and pulsing. App and saver should show the same star layout for the same line.
+- Live verification: installed Release build 7, changed Soft Bloom to 1.5×, opened the
+  interactive scene, sought from an instrumental section into vocals, and checked readable
+  constellation labels/current word plus the glowing notch contour. Space paused playback
+  without closing the scene; Space resumed, and Escape returned to Settings.
+
+## Glass discovery and player clearance — build 8
+
+- Settings has a dedicated Liquid Glass sidebar page. Island, Screen Saver, Desktop and Lyrics
+  each show a material picker at the top with a Customize Liquid Glass disclosure. These are
+  shared settings, not independent presets. Existing ⌘1–9 page shortcuts retain their mappings.
+- Island preview now receives the actual glass style, tint and darkening preferences.
+- Fullscreen player bottom clearance defaults to 18% of display height. Screen Saver → Player
+  height adjusts it from 8–32%; the setting persists and travels in the screensaver feed.
+  Lyrics move up with the player to preserve reading space. Older feeds use the new default.
+- All 87 tests passed, including every settings page layout and clearance persistence/feed
+  compatibility. Verify Liquid Glass is immediately discoverable, customize it from Island,
+  and check the raised player with the actual login layout on each display.
+
+## Native control surfaces — build 9
+
+- Applied Liquid Glass after control sizing/padding on the music player and lyrics toolbar.
+  Existing Frosted/Solid and Reduce Transparency fallbacks remain. The idle scene groups
+  the player and glass Exit control in GlassEffectContainer on macOS 26+.
+- Liquid Glass settings sample uses the same surface modifier. Decorative samples do not
+  opt into pointer response; actual interactive surfaces do.
+- The revised build passed all 87 tests. Verify play/pause, scrubber, artwork expansion and
+  Exit continue to respond on the native glass surface.
+- Installed Release build 9 and verified its signature. Live mini-player check confirmed
+  native glass rendering, Play → Pause → Play, artwork expansion, and close. Left Settings
+  on Liquid Glass. Playback returned to paused; the user's auto-hide preference is on.
+
+## Apple-accurate glass pass
+- Settings uses a system split view: on macOS 26 the sidebar is the floating Liquid Glass sidebar,
+  220 pt wide, with search, "Off" badges and ⌘1–9 still working.
+- Text, icons, scrubber and button wells on the island and music player use hierarchical styles,
+  so native glass applies its own vibrancy. Check legibility over light and dark album art.
+- "Interactive glass" is labeled honestly; macOS largely ignores pointer response.

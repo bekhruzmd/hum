@@ -4,6 +4,7 @@ import SwiftUI
 /// Every page in the Settings sidebar.
 enum SettingsPage: String, CaseIterable, Identifiable {
     case nowPlaying
+    case liquidGlass
     case island
     case screenSaver
     case desktop
@@ -17,6 +18,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .liquidGlass: return "Liquid Glass"
         case .nowPlaying: return "Now Playing"
         case .island: return "Island"
         case .screenSaver: return "Screen Saver"
@@ -31,6 +33,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .liquidGlass: return "drop.halffull"
         case .nowPlaying: return "music.note"
         case .island: return "capsule.fill"
         case .screenSaver: return "moon.stars.fill"
@@ -46,6 +49,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     /// Icon tile colors.
     var tint: [Color] {
         switch self {
+        case .liquidGlass: return [Color.cyan, Color.blue]
         case .nowPlaying: return [Color(red: 1, green: 0.36, blue: 0.42), Color(red: 0.9, green: 0.16, blue: 0.3)]
         case .island: return [Color(white: 0.32), Color(white: 0.12)]
         case .screenSaver: return [Color(red: 0.42, green: 0.36, blue: 0.95), Color(red: 0.25, green: 0.2, blue: 0.7)]
@@ -61,6 +65,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     /// Extra words the sidebar search matches.
     var keywords: String {
         switch self {
+        case .liquidGlass: return "appearance material clear regular tint transparency darkening pointer corners island player"
         case .nowPlaying: return "track song player source offset"
         case .island: return "notch hover pull animation haptic peek liquid glass material frosted"
         case .screenSaver: return "idle lock screen player bar record controls install"
@@ -73,7 +78,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         }
     }
 
-    static let features: [SettingsPage] = [.island, .screenSaver, .desktop, .lyrics, .sound, .beatGlow, .keys]
+    static let features: [SettingsPage] = [.liquidGlass, .island, .screenSaver, .desktop, .lyrics, .sound, .beatGlow, .keys]
 }
 
 /// A rounded, colored square holding a white symbol, like System Settings.

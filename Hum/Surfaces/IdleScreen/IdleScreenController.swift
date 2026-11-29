@@ -71,7 +71,7 @@ final class IdleScreenController {
     func show() {
         guard !isShowing else { return }
         isShowing = true
-        controls.visible = false
+        controls.visible = !environment.settings.idleAutoHidePlayer
         for screen in NSScreen.screens {
             windows.append(makeWindow(for: screen))
         }
@@ -156,6 +156,15 @@ final class IdleScreenController {
             }
             dismiss()
             return false
+        case .keyDown:
+            switch event.keyCode {
+            case 53: dismiss()
+            case 49: environment.nowPlaying.playPause(); revealControls()
+            case 123: environment.nowPlaying.previousTrack(); revealControls()
+            case 124: environment.nowPlaying.nextTrack(); revealControls()
+            default: return false
+            }
+            return true
         case .flagsChanged:
             return false
         default:
@@ -167,6 +176,7 @@ final class IdleScreenController {
     private func revealControls() {
         if !controls.visible { controls.visible = true }
         hideControlsTask?.cancel()
+        guard environment.settings.idleAutoHidePlayer else { return }
         hideControlsTask = Task { [weak self] in
             try? await Task.sleep(for: Self.controlsLinger)
             guard let self, !Task.isCancelled else { return }
@@ -196,13 +206,25 @@ private struct IdleScreenRoot: View {
     var body: some View {
         switch environment.settings.idleStyle {
         case .cinematic:
-            CinematicScene(
-                data: environment.cinematicData(),
-                animate: environment.renderGate.canAnimateHeavy,
-                playerActions: environment.musicBarActions(),
-                playerBarVisible: controls.visible,
-                onBackgroundTap: onBackgroundTap
-            )
+            SurfaceGlassGroup {
+                CinematicScene(
+                    data: environment.cinematicData(),
+                    animate: environment.renderGate.canAnimateHeavy,
+                    playerActions: environment.musicBarActions(),
+                    playerBarVisible: controls.visible,
+                    onBackgroundTap: onBackgroundTap
+                )
+                .overlay(alignment: .topTrailing) {
+                    Button(action: onBackgroundTap) {
+                        Label("Exit", systemImage: "xmark").padding(10)
+                    }
+                    .buttonStyle(.plain)
+                    .humSurface(material: environment.settings.surfaceMaterial, shape: Capsule(),
+                                interactive: true, appearance: environment.settings.glassAppearance)
+                    .padding(24)
+                    .help("Exit scene (Escape)")
+                }
+            }
         case .classic:
             IdleScreenView(environment: environment)
         }
