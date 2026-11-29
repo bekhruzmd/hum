@@ -115,6 +115,7 @@ final class IslandWidgetsTests: XCTestCase {
         XCTAssertEqual(result.symbolCode, "partlycloudy_day")
         XCTAssertEqual(result.high, 6.0)
         XCTAssertEqual(result.low, 1.5)
+        XCTAssertEqual(result.hours.map(\.temperature), [6.0, 1.5])
         XCTAssertEqual(WeatherParser.sfSymbol(for: "partlycloudy_night"), "cloud.moon.fill")
         XCTAssertEqual(WeatherParser.sfSymbol(for: "lightrainshowers_day"), "cloud.rain.fill")
     }
@@ -191,5 +192,40 @@ final class UpdaterTests: XCTestCase {
         XCTAssertGreaterThan(classic.maxY, floating.maxY)
         XCTAssertLessThanOrEqual(classic.height, 24)
         XCTAssertGreaterThanOrEqual(classic.minY, screen.maxY - 24)
+    }
+}
+
+final class ClockFaceTests: XCTestCase {
+    func testWordClock() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        func at(_ h: Int, _ m: Int) -> Date { calendar.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: h, minute: m))! }
+        XCTAssertEqual(ClockFaceView.words(for: at(10, 0), calendar: calendar), "It's ten o'clock")
+        XCTAssertEqual(ClockFaceView.words(for: at(10, 16), calendar: calendar), "It's quarter past ten")
+        XCTAssertEqual(ClockFaceView.words(for: at(10, 44), calendar: calendar), "It's quarter to eleven")
+        XCTAssertEqual(ClockFaceView.words(for: at(23, 58), calendar: calendar), "It's twelve o'clock")
+        XCTAssertEqual(ClockFaceView.words(for: at(16, 25), calendar: calendar), "It's twenty-five past four")
+    }
+}
+
+final class DiaryAndBatteryTests: XCTestCase {
+    func testRecapRanksSongsAndArtists() {
+        let recap = DiaryRecap(entries: [
+            ("A", "X", 180), ("A", "X", 200), ("B", "Y", 600), ("C", "X", 60)
+        ])
+        XCTAssertEqual(recap.playCount, 4)
+        XCTAssertEqual(recap.minutes, 17)
+        XCTAssertEqual(recap.topSongs.first?.title, "A")
+        XCTAssertEqual(recap.topSongs.first?.count, 2)
+        XCTAssertEqual(recap.topArtists.first?.name, "Y")
+    }
+
+    func testParsesAirPodsBattery() {
+        let json = """
+        {"SPBluetoothDataType":[{"device_connected":[{"My AirPods Pro":{"device_batteryLevelLeft":"80%","device_batteryLevelRight":"75%","device_batteryLevelCase":"50%"}}]}]}
+        """
+        let levels = BluetoothBattery.parse(Data(json.utf8), name: "My AirPods Pro")
+        XCTAssertEqual(levels?.summary, "L 80% · R 75% · Case 50%")
+        XCTAssertNil(BluetoothBattery.parse(Data(json.utf8), name: "Other"))
     }
 }

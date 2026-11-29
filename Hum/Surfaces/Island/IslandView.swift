@@ -121,7 +121,8 @@ struct IslandView: View {
             // … while the glass renders in light appearance: dark-appearance glass is a muddy
             // grey that washes out the desktop; light glass shows it bright and true to color.
             .modifier(IslandGlass(
-                enabled: environment.settings.surfaceMaterial.resolved(reduceTransparency: reduceTransparency) == .liquidGlass,
+                enabled: environment.settings.surfaceMaterial.resolved(reduceTransparency: reduceTransparency) == .liquidGlass
+                    && !(open && usesWallpaperGlass && environment.wallpaper.image != nil),
                 open: open,
                 shape: shape(open: open, geometry: geometry),
                 appearance: environment.settings.glassAppearance
@@ -159,6 +160,11 @@ struct IslandView: View {
 
     // MARK: Material
 
+    /// Refractive: the open island bends the wallpaper behind it.
+    private var usesWallpaperGlass: Bool {
+        environment.settings.surfaceMaterial == .refractive && !reduceTransparency
+    }
+
     private func openRadius(geometry: IslandGeometry) -> CGFloat {
         guard geometry.hasNotch else { return 26 }
         switch model.size {
@@ -195,9 +201,15 @@ struct IslandView: View {
         let notchH = geometry.hasNotch ? geometry.notchHeight : 0
 
         ZStack {
+            if open, usesWallpaperGlass, let wallpaper = environment.wallpaper.image {
+                IslandWallpaperGlass(image: wallpaper, screenFrame: geometry.screenFrame,
+                                     islandTop: geometry.expandedFrame(content: model.size.expanded).maxY,
+                                     cornerRadius: openRadius(geometry: geometry), attached: geometry.hasNotch)
+                    .clipShape(shape)
+            }
             switch material {
             case .liquidGlass, .refractive:
-                if !SurfaceMaterial.isLiquidGlassAvailable {
+                if !SurfaceMaterial.isLiquidGlassAvailable && !(open && usesWallpaperGlass) {
                     shape.fill(.ultraThinMaterial)
                 }
             case .frosted:
@@ -350,7 +362,18 @@ private struct IslandClosedContent: View {
             IslandNoticeView(notice: notice)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if geometry.hasNotch { Spacer(minLength: geometry.notchWidth) }
-            if geometry.hasNotch, let detail = notice.detail {
+            if let level = notice.level {
+                if geometry.hasNotch { Spacer(minLength: geometry.notchWidth) }
+                Capsule().fill(.white.opacity(0.2))
+                    .overlay(alignment: .leading) {
+                        GeometryReader { proxy in
+                            Capsule().fill(Color(nsColor: notice.tint)).frame(width: proxy.size.width * min(1, max(0, level)))
+                        }
+                    }
+                    .frame(width: 70, height: 5)
+                    .animation(.easeOut(duration: 0.12), value: level)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            } else if geometry.hasNotch, let detail = notice.detail {
                 Text(detail).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -562,7 +585,12 @@ private struct IslandPlayerPage: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 ArtworkView(image: nowPlaying.artworkImage, size: size.artworkSize, cornerRadius: size.artworkSize * 0.2)
-                    .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
+                    .shadow(color: .black.opacity(state.isPlaying ? 0.35 : 0.15), radius: 6, y: 3)
+                    // Paused: the cover settles back a little, like a record lifted off.
+                    .scaleEffect(state.isPlaying ? 1 : 0.9)
+                    .opacity(state.isPlaying ? 1 : 0.7)
+                    .animation(.spring(response: 0.4, dampingFraction: 0.8), value: state.isPlaying)
+                    .onTapGesture { environment.windows.showCover() }
                     // Drag the cover out onto the desktop or into another app as a PNG.
                     .onDrag { ArtworkDrag.provider(for: nowPlaying.artworkImage, title: state.track.title) }
                     .help("Drag the cover out to keep it")
@@ -578,7 +606,8 @@ private struct IslandPlayerPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentTransition(.opacity)
                 .accessibilityElement(children: .combine)
-                if let liked = state.isLiked {
+                if let liked = state.isLiked, environment.settings.islandShowsHeart,
+                   environment.settings.islandLeftButton != .like {
                     Button { nowPlaying.toggleLiked() } label: {
                         Image(systemName: liked ? "heart.fill" : "heart")
                             .font(.system(size: size.titleSize - 1, weight: .semibold))
@@ -612,12 +641,7 @@ private struct IslandPlayerPage: View {
                 }
                 }
                 HStack {
-                    if let mode = state.repeatMode {
-                        control(mode == .one ? "repeat.1" : "repeat",
-                                label: mode == .off ? "Repeat" : mode == .all ? "Repeat one song" : "Turn repeat off",
-                                size: transport.skip - 5) { nowPlaying.cycleRepeat() }
-                            .opacity(mode == .off ? 0.5 : 0.95)
-                    }
+                    leftButton(transport.skip - 5)
                     Spacer()
                     OutputMenuButton(actions: environment.musicBarActions(),
                                      currentSymbol: environment.outputs.current?.symbol ?? "hifispeaker",
@@ -632,6 +656,33 @@ private struct IslandPlayerPage: View {
         .padding(.horizontal, 22)
         .padding(.top, 6)
         .padding(.bottom, 12)
+    }
+
+    /// The bottom-left button: repeat, shuffle, like or nothing (Settings → Island).
+    @ViewBuilder
+    private func leftButton(_ size: CGFloat) -> some View {
+        let nowPlaying = environment.nowPlaying
+        switch environment.settings.islandLeftButton {
+        case .repeatMode:
+            if let mode = state.repeatMode {
+                control(mode == .one ? "repeat.1" : "repeat",
+                        label: mode == .off ? "Repeat" : mode == .all ? "Repeat one song" : "Turn repeat off",
+                        size: size) { nowPlaying.cycleRepeat() }
+                    .opacity(mode == .off ? 0.5 : 0.95)
+            }
+        case .shuffle:
+            if let shuffling = state.isShuffling {
+                control("shuffle", label: shuffling ? "Turn shuffle off" : "Turn shuffle on", size: size) { nowPlaying.toggleShuffle() }
+                    .opacity(shuffling ? 0.95 : 0.5)
+            }
+        case .like:
+            if let liked = state.isLiked {
+                control(liked ? "heart.fill" : "heart", label: liked ? "Unlike" : "Like", size: size) { nowPlaying.toggleLiked() }
+                    .foregroundStyle(liked ? AnyShapeStyle(Color.pink) : AnyShapeStyle(.primary))
+            }
+        case .none:
+            EmptyView()
+        }
     }
 
     private func control(_ symbol: String, label: String, size: CGFloat, action: @escaping () -> Void) -> some View {
@@ -748,5 +799,21 @@ private struct IslandLyricsPage: View {
         .padding(.horizontal, 26)
         .padding(.bottom, 14)
         .clipped()
+    }
+}
+
+/// What the island's bottom-left button does.
+enum IslandLeftButton: String, CaseIterable, Identifiable {
+    case repeatMode, shuffle, like, none
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .repeatMode: return "Repeat"
+        case .shuffle: return "Shuffle"
+        case .like: return "Like"
+        case .none: return "Nothing"
+        }
     }
 }

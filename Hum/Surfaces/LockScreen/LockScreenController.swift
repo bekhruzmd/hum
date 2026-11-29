@@ -15,6 +15,7 @@ final class LockScreenController {
     private var observers: [NSObjectProtocol] = []
     private(set) var isLocked = false
     private lazy var skyLight = SkyLightSpaces()
+    private let model = LockScreenModel()
 
     init(environment: AppEnvironment) {
         self.environment = environment
@@ -34,6 +35,12 @@ final class LockScreenController {
         observeContinuously(self) { controller in
             controller.update()
         }
+        observeContinuously(self) { controller in
+            _ = controller.model.expanded
+            _ = controller.model.showsLyrics
+            _ = controller.environment.settings.lockScreenClock
+            if let window = controller.window { controller.place(window) }
+        }
     }
 
     private func locked() {
@@ -43,6 +50,8 @@ final class LockScreenController {
 
     private func unlocked() {
         isLocked = false
+        model.expanded = false
+        model.showsLyrics = false
         update()
     }
 
@@ -60,13 +69,21 @@ final class LockScreenController {
         skyLight.show(window)
     }
 
+    /// Grows upward from just above the user picture and password field, never over them.
     private func place(_ window: NSWindow) {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        let size = window.frame.size
         let frame = screen.frame
-        // Below the clock, above the user picture and password field.
-        let origin = CGPoint(x: frame.midX - size.width / 2, y: frame.minY + frame.height * 0.40)
-        window.setFrameOrigin(origin)
+        let clock: CGFloat = environment.settings.lockScreenClock == .none || model.showsLyrics ? 0 : 170
+        let size: CGSize
+        if model.showsLyrics {
+            size = CGSize(width: min(frame.width * 0.7, 960), height: frame.height * 0.56)
+        } else if model.expanded {
+            size = CGSize(width: MusicBar.width + 120, height: MusicBar.expandedHeight + 100 + clock)
+        } else {
+            size = CGSize(width: MusicBar.width + 120, height: MusicBar.cardHeight + 120 + clock)
+        }
+        let bottom = frame.minY + frame.height * (model.showsLyrics ? 0.36 : 0.40)
+        window.setFrame(CGRect(x: frame.midX - size.width / 2, y: bottom, width: size.width, height: size.height), display: true)
     }
 
     private func makeWindow() -> NSWindow {
@@ -81,7 +98,7 @@ final class LockScreenController {
         window.canBecomeVisibleWithoutLogin = true
         window.isReleasedWhenClosed = false
         window.animationBehavior = .none
-        let hosting = NSHostingView(rootView: LockScreenPlayerView(environment: environment))
+        let hosting = NSHostingView(rootView: LockScreenPlayerView(environment: environment, model: model))
         hosting.sizingOptions = []
         window.contentView = hosting
         return window
@@ -92,13 +109,33 @@ private final class LockScreenPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 }
 
-/// The line being sung, large, above the glass player.
+@Observable
+@MainActor
+final class LockScreenModel {
+    /// The cover shown full size above the player.
+    var expanded = false
+    /// The lyrics filling the upper screen.
+    var showsLyrics = false
+}
+
+/// The line being sung, large, above the glass player; or the cover full size; or the lyrics.
 private struct LockScreenPlayerView: View {
     let environment: AppEnvironment
+    @Bindable var model: LockScreenModel
 
     var body: some View {
         let data = environment.cinematicData()
         VStack(spacing: 14) {
+            if environment.settings.lockScreenClock != .none && !model.showsLyrics {
+                ClockFaceView(face: environment.settings.lockScreenClock, size: 64)
+                    .frame(height: 150)
+            }
+            if model.showsLyrics {
+                LockScreenLyrics(environment: environment, data: data)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .onTapGesture { withAnimation(.snappy) { model.showsLyrics = false } }
+            } else if !model.expanded {
             TimelineView(.periodic(from: .now, by: 0.25)) { context in
                 let time = data.lyricTime(context.date)
                 let line = data.lines.activeIndex(at: time).map { data.lines[$0].text } ?? ""
@@ -112,7 +149,23 @@ private struct LockScreenPlayerView: View {
                     .contentTransition(.opacity)
                     .animation(.easeOut(duration: 0.3), value: line)
             }
-            MusicBar(data: data, animate: environment.renderGate.canAnimate, isArtworkExpanded: .constant(false),
+            }
+            HStack {
+                Spacer()
+                Button {
+                    withAnimation(.snappy) { model.showsLyrics.toggle(); model.expanded = false }
+                } label: {
+                    Label(model.showsLyrics ? "Player" : "Lyrics", systemImage: model.showsLyrics ? "music.note" : "quote.bubble")
+                        .font(.system(size: 11, weight: .semibold))
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(.black.opacity(0.35), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(data.lines.isEmpty)
+                .opacity(data.lines.isEmpty ? 0.4 : 1)
+            }
+            .frame(width: MusicBar.width)
+            MusicBar(data: data, animate: environment.renderGate.canAnimate, isArtworkExpanded: $model.expanded,
                      actions: environment.musicBarActions())
         }
         .padding(.horizontal, 20)
@@ -163,5 +216,34 @@ private final class SkyLightSpaces {
         }()
         self.space = space
         _ = addWindows(connection, space, [window.windowNumber] as CFArray, 7)
+    }
+}
+
+/// The lyrics around the line being sung, the current one in the chosen style.
+private struct LockScreenLyrics: View {
+    let environment: AppEnvironment
+    let data: CinematicSceneData
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.2)) { context in
+            let time = data.lyricTime(context.date)
+            let index = data.lines.activeIndex(at: time) ?? 0
+            VStack(spacing: 18) {
+                ForEach(max(0, index - 2)..<min(data.lines.count, index + 4), id: \.self) { row in
+                    if row == index {
+                        LiveLyricEffect(kind: LiveLyricEffect.singleRow(environment.settings.lyricEffect),
+                                        line: data.lines[row], palette: data.palette, fontSize: 34, alignment: .center,
+                                        isPlaying: data.isPlaying, lyricTime: data.lyricTime)
+                    } else {
+                        Text(data.lines[row].text)
+                            .font(.system(size: 24, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white.opacity(row < index ? 0.3 : 0.5))
+                            .multilineTextAlignment(.center)
+                    }
+                }
+            }
+            .shadow(color: .black.opacity(0.5), radius: 10, y: 2)
+            .animation(.easeOut(duration: 0.35), value: index)
+        }
     }
 }

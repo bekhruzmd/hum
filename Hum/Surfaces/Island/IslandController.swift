@@ -58,6 +58,11 @@ final class IslandController {
         observeContinuously(self) { controller in
             controller.model.motion = controller.environment.settings.islandMotion
             controller.model.size = controller.environment.settings.islandSize
+            controller.applyFloatingSettings()
+            if controller.appliedMainDisplay != controller.environment.settings.islandOnMainDisplay {
+                controller.appliedMainDisplay = controller.environment.settings.islandOnMainDisplay
+                controller.rebuild()
+            }
             if controller.model.geometry.map({ !$0.hasNotch && $0.classic != controller.environment.settings.islandClassicPill }) == true {
                 controller.rebuild()
             }
@@ -70,12 +75,28 @@ final class IslandController {
 
     // MARK: Placement
 
-    private static func targetScreen() -> NSScreen? {
-        NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens.first
+    /// Floating island only: height below the menu bar and whether windows can cover it.
+    @ObservationIgnored private var appliedDrop: Double = 0
+    @ObservationIgnored private var appliedMainDisplay = false
+
+    private func applyFloatingSettings() {
+        let settings = environment.settings
+        guard let geometry = model.geometry, !geometry.hasNotch else { return }
+        panel?.level = settings.islandOnTop ? .statusBar : .normal
+        if appliedDrop != settings.islandFloatingDrop {
+            appliedDrop = settings.islandFloatingDrop
+            rebuild()
+        }
+    }
+
+    /// The notched built-in display, or the main display (the one with the menu bar) if chosen.
+    private func targetScreen() -> NSScreen? {
+        if environment.settings.islandOnMainDisplay, let main = NSScreen.screens.first { return main }
+        return NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens.first
     }
 
     private func rebuild() {
-        guard let screen = Self.targetScreen() else { return }
+        guard let screen = targetScreen() else { return }
         let menuBar = screen.frame.maxY - screen.visibleFrame.maxY
         var geometry = IslandGeometry.make(
             screenFrame: screen.frame,
@@ -85,6 +106,7 @@ final class IslandController {
             menuBarHeight: menuBar > 0 ? menuBar : 24
         )
         geometry.classic = environment.settings.islandClassicPill
+        geometry.floatingDrop = CGFloat(environment.settings.islandFloatingDrop)
         model.geometry = geometry
         model.displayID = DisplayEdgeGeometry.read(screen).id
         shownCutout = IslandOutlineStore.cutout(for: geometry, on: screen)
@@ -111,7 +133,7 @@ final class IslandController {
 
     private func updateVisibility() {
         let settings = environment.settings
-        let notched = Self.targetScreen().map { $0.safeAreaInsets.top > 0 } ?? false
+        let notched = targetScreen().map { $0.safeAreaInsets.top > 0 } ?? false
         let hasReason = environment.nowPlaying.playbackState != nil || model.notice != nil
             || environment.islandTimer.isActive || (settings.islandShowsWhenIdle && notched)
         let shouldShow = settings.islandEnabled && hasReason && environment.renderGate.canAnimate
@@ -297,8 +319,10 @@ final class IslandController {
     func show(_ notice: IslandNotice, duration: TimeInterval = 2.6) {
         guard environment.settings.islandEnabled, environment.settings.islandNotices, !model.isExpanded else { return }
         noticeTask?.cancel()
+        // A level step while its bar is already up updates the bar in place.
+        let continuing = notice.level != nil && model.notice?.level != nil && model.notice?.symbol.prefix(5) == notice.symbol.prefix(5)
         withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) { model.notice = notice }
-        if environment.settings.islandHaptics {
+        if environment.settings.islandHaptics && !continuing {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }
         noticeTask = Task { [weak self] in

@@ -12,6 +12,7 @@ final class WeatherStore: NSObject, CLLocationManagerDelegate {
         var symbolCode: String
         var high: Double?
         var low: Double?
+        var hours: [WeatherParser.Hour] = []
         var place: String?
         var fetched: Date
     }
@@ -123,7 +124,7 @@ final class WeatherStore: NSObject, CLLocationManagerDelegate {
                 let parsed = try WeatherParser.parse(data)
                 guard let self else { return }
                 self.now = Now(temperature: parsed.temperature, symbolCode: parsed.symbolCode,
-                               high: parsed.high, low: parsed.low, place: place, fetched: Date())
+                               high: parsed.high, low: parsed.low, hours: parsed.hours, place: place, fetched: Date())
                 self.status = .ready
             } catch {
                 self?.status = self?.now == nil ? .failed : .ready
@@ -145,11 +146,19 @@ final class WeatherStore: NSObject, CLLocationManagerDelegate {
 /// Reads the MET Norway "compact" forecast: the temperature now, its symbol, and today's
 /// high and low from the next 24 hours.
 enum WeatherParser {
+    struct Hour: Equatable, Sendable {
+        var time: Date
+        var temperature: Double
+        var symbolCode: String
+    }
+
     struct Result: Equatable {
         var temperature: Double
         var symbolCode: String
         var high: Double?
         var low: Double?
+        /// The next six hours.
+        var hours: [Hour] = []
     }
 
     enum ParseError: Error { case missing }
@@ -179,7 +188,13 @@ enum WeatherParser {
               let temperature = first.data.instant.details["air_temperature"] else { throw ParseError.missing }
         let symbol = first.data.next_1_hours?.summary.symbol_code ?? first.data.next_6_hours?.summary.symbol_code ?? "cloudy"
         let day = root.properties.timeseries.prefix(24).compactMap { $0.data.instant.details["air_temperature"] }
-        return Result(temperature: temperature, symbolCode: symbol, high: day.max(), low: day.min())
+        let iso = ISO8601DateFormatter()
+        let hours: [Hour] = root.properties.timeseries.dropFirst().prefix(6).compactMap { step in
+            guard let time = iso.date(from: step.time), let temp = step.data.instant.details["air_temperature"] else { return nil }
+            let code = step.data.next_1_hours?.summary.symbol_code ?? step.data.next_6_hours?.summary.symbol_code ?? symbol
+            return Hour(time: time, temperature: temp, symbolCode: code)
+        }
+        return Result(temperature: temperature, symbolCode: symbol, high: day.max(), low: day.min(), hours: hours)
     }
 
     /// An SF Symbol for a MET Norway symbol code like "partlycloudy_night".

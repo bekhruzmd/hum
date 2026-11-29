@@ -9,6 +9,7 @@ struct LyricsSettingsTab: View {
             GlassAppearanceSection(settings: settings, title: "Lyrics controls · Liquid Glass")
             Section {
                 LyricStyleGrid(selection: $settings.lyricEffect)
+                Toggle("Keep the screen awake while lyrics play", isOn: $settings.keepAwakeWithLyrics)
                 EffectPreview(kind: settings.lyricEffect, palette: palette, alignment: settings.lyricAlignment)
             } header: {
                 Text("Lyric Animation Style")

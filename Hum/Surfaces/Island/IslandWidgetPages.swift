@@ -30,13 +30,13 @@ struct IslandWeatherPage: View {
         VStack(alignment: .leading, spacing: 8) {
             IslandWidgetHeader(symbol: "location.fill", title: weather.now?.place ?? "Weather")
             if let now = weather.now {
-                HStack(alignment: .center, spacing: 14) {
+                HStack(alignment: .center, spacing: 12) {
                     Image(systemName: WeatherParser.sfSymbol(for: now.symbolCode))
                         .symbolRenderingMode(.multicolor)
-                        .font(.system(size: 38))
-                    VStack(alignment: .leading, spacing: 2) {
+                        .font(.system(size: 26))
+                    VStack(alignment: .leading, spacing: 0) {
                         Text(WeatherStore.format(now.temperature))
-                            .font(.system(size: 34, weight: .semibold, design: .rounded))
+                            .font(.system(size: 24, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                         Text(WeatherParser.describe(now.symbolCode))
                             .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
@@ -48,6 +48,21 @@ struct IslandWeatherPage: View {
                             Label(WeatherStore.format(low), systemImage: "arrow.down").labelStyle(.titleAndIcon)
                         }
                         .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                }
+                if !now.hours.isEmpty {
+                    HStack(spacing: 0) {
+                        ForEach(now.hours, id: \.time) { hour in
+                            VStack(spacing: 2) {
+                                Text(hour.time.formatted(.dateTime.hour()))
+                                    .font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                                Image(systemName: WeatherParser.sfSymbol(for: hour.symbolCode))
+                                    .symbolRenderingMode(.multicolor).font(.system(size: 13)).frame(height: 15)
+                                Text(WeatherStore.format(hour.temperature))
+                                    .font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
                     }
                 }
             } else {

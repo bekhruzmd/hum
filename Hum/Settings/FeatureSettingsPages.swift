@@ -107,11 +107,22 @@ struct DesktopSettingsPage: View {
                     Picker("Background", selection: $settings.desktopLyricsBackground) {
                         ForEach(DesktopLyricsBackground.allCases) { Text($0.displayName).tag($0) }
                     }
+                    if settings.desktopLyricsBackground == .live {
+                        LiveScenePicker(selection: $settings.liveScene)
+                    }
+                    Toggle("Words in my own colour", isOn: $settings.desktopLyricsCustomColor)
+                    if settings.desktopLyricsCustomColor {
+                        ColorPicker("Word colour", selection: Binding(
+                            get: { settings.desktopLyricsColor.color },
+                            set: { settings.desktopLyricsColor = RGB($0) }
+                        ), supportsOpacity: false)
+                    }
                 }
                 if settings.desktopMode == .live {
                     LiveScenePicker(selection: $settings.liveScene)
                     Toggle("Show the line being sung", isOn: $settings.liveSceneLyrics)
                 }
+                ClockFacePicker(title: "Clock on the desktop", selection: $settings.desktopClock)
             } footer: {
                 Text("Draws on every display, above your wallpaper and below your desktop icons. It never takes clicks, and pauses when covered, locked, or in Low Power Mode.")
                     .font(.caption).foregroundStyle(.secondary)

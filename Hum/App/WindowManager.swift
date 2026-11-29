@@ -139,6 +139,37 @@ final class WindowManager: NSObject, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    // MARK: Full-size cover
+
+    @ObservationIgnored private var coverWindow: NSWindow?
+
+    /// The album art full size, in the middle of the screen. Click or press Esc to close.
+    func showCover() {
+        guard let image = environment.nowPlaying.artworkImage else { return }
+        coverWindow?.close()
+        let side = min(640, (NSScreen.main?.visibleFrame.height ?? 800) * 0.7)
+        let window = CoverPanel(contentRect: NSRect(x: 0, y: 0, width: side, height: side),
+                                styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = true
+        window.level = .floating
+        window.isReleasedWhenClosed = false
+        let view = Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .onTapGesture { [weak window] in window?.close() }
+            .onExitCommand { [weak window] in window?.close() }
+            .accessibilityLabel("Album art")
+        let hosting = InteractiveHostingView(rootView: AnyView(view))
+        hosting.sizingOptions = []
+        window.contentView = hosting
+        window.center()
+        window.alphaValue = 0
+        window.makeKeyAndOrderFront(nil)
+        NSAnimationContext.runAnimationGroup { $0.duration = 0.18; window.animator().alphaValue = 1 }
+        coverWindow = window
+    }
+
     // MARK: What's new
 
     @ObservationIgnored private var whatsNewWindow: NSWindow?
@@ -356,5 +387,13 @@ private struct MiniPlayerContent: View {
 final class InteractiveHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
         true
+    }
+}
+
+private final class CoverPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override func resignKey() {
+        super.resignKey()
+        close()
     }
 }

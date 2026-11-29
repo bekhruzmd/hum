@@ -18,6 +18,8 @@ struct IslandGeometry: Equatable {
     let menuBarHeight: CGFloat
     /// Without a notch: a pill in the menu bar itself instead of just under it.
     var classic = false
+    /// Floating island: extra distance below the menu bar.
+    var floatingDrop: CGFloat = 0
 
     /// - Parameters:
     ///   - safeAreaTop: `NSScreen.safeAreaInsets.top`.
@@ -50,7 +52,7 @@ struct IslandGeometry: Equatable {
     /// The y of the island's top edge.
     private var top: CGFloat {
         if hasNotch { return screenFrame.maxY }
-        return classic ? screenFrame.maxY - 2 : screenFrame.maxY - menuBarHeight - Self.pillGap
+        return classic ? screenFrame.maxY - 2 : screenFrame.maxY - menuBarHeight - Self.pillGap - max(0, floatingDrop)
     }
 
     var collapsedFrame: CGRect { frame(for: collapsedSize) }

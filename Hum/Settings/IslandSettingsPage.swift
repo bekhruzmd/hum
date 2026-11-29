@@ -44,9 +44,25 @@ struct IslandSettingsPage: View {
                 }
                 .pickerStyle(.segmented)
                 Toggle("Lyrics page", isOn: $settings.islandShowsLyrics)
+                Picker("Left button", selection: $settings.islandLeftButton) {
+                    ForEach(IslandLeftButton.allCases) { Text($0.title).tag($0) }
+                }
+                Toggle("Heart beside the song", isOn: $settings.islandShowsHeart)
+                    .disabled(settings.islandLeftButton == .like)
+                Picker("Display", selection: $settings.islandOnMainDisplay) {
+                    Text("At the MacBook's notch").tag(false)
+                    Text("On the main display").tag(true)
+                }
+                .help("With a monitor connected, the main display is the one with the menu bar.")
                 Picker("Without a notch", selection: $settings.islandClassicPill) {
                     Text("Floating under the menu bar").tag(false)
                     Text("Classic: in the menu bar").tag(true)
+                }
+                if !settings.islandClassicPill {
+                    LabeledSlider(title: "Floating height", value: $settings.islandFloatingDrop, range: 0...60, step: 2) {
+                        $0 == 0 ? "Just under the menu bar" : "\(Int($0)) pt lower"
+                    }
+                    Toggle("Floating island stays on top of windows", isOn: $settings.islandOnTop)
                 }
                 Toggle("Visualizer bars when closed", isOn: $settings.islandShowsBars)
             }
@@ -66,6 +82,8 @@ struct IslandSettingsPage: View {
                 Toggle("Keep the island when nothing plays", isOn: $settings.islandShowsWhenIdle)
                 Toggle("Temperature beside the notch", isOn: $settings.islandShowsTemperature)
                 Toggle("Brief notices (audio output, timer, files)", isOn: $settings.islandNotices)
+                Toggle("Show volume and brightness changes", isOn: $settings.islandLevels)
+                    .disabled(!settings.islandNotices)
                 IslandCityField(weather: AppEnvironment.shared.weather)
             } header: {
                 Text("Pages")

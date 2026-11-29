@@ -22,6 +22,10 @@ final class AppEnvironment {
     let jots = JotStore()
     let tray = TrayStore()
     let updater = Updater()
+    let wallpaper = WallpaperStore()
+    let levels = SystemLevels()
+    let diary = DiaryStore()
+    private var diaryTimer: Timer?
     private(set) lazy var windows = WindowManager(environment: self)
     private(set) lazy var island = IslandController(environment: self)
     private(set) lazy var beatGlow = BeatGlowController(environment: self)
@@ -95,6 +99,21 @@ final class AppEnvironment {
                 MainActor.assumeIsolated { self?.liveAudioPulse(at: date) }
             }
         )
+    }
+
+    private var awakeActivity: NSObjectProtocol?
+
+    /// Lyrics on screen while music plays keep the display from sleeping.
+    private func updateKeepAwake() {
+        let lyricsShowing = windows.isLyricsVisible || settings.desktopMode == .lyrics
+        let wanted = settings.keepAwakeWithLyrics && nowPlaying.isPlaying && lyricsShowing && !lyrics.timedLines.isEmpty
+        if wanted, awakeActivity == nil {
+            awakeActivity = ProcessInfo.processInfo.beginActivity(
+                options: [.idleDisplaySleepDisabled, .userInitiatedAllowingIdleSystemSleep], reason: "Lyrics are playing")
+        } else if !wanted, let activity = awakeActivity {
+            ProcessInfo.processInfo.endActivity(activity)
+            awakeActivity = nil
+        }
     }
 
     /// Listens only while something that reacts to it is on screen and music plays.
@@ -189,9 +208,17 @@ final class AppEnvironment {
             guard let self else { return }
             // The listening device follows the output; rebuild it on the new one.
             if self.audio.isRunning { self.audio.restart() }
+            self.levels.watchDefaultDevice()
             if let new {
                 self.island.show(IslandNotice(symbol: new.symbol, title: new.name,
                                               detail: new.isHeadphones ? "Connected" : "Now playing here"))
+                // Headphones: follow up with their battery once System Information reports it.
+                if new.isBluetooth {
+                    Task { [weak self] in
+                        guard let levels = await BluetoothBattery.levels(for: new.name), let summary = levels.summary else { return }
+                        self?.island.show(IslandNotice(symbol: new.symbol, title: new.name, detail: summary), duration: 3.5)
+                    }
+                }
             }
         }
         islandTimer.onFinish = { [weak self] in
@@ -209,6 +236,28 @@ final class AppEnvironment {
         idleScreen.start()
         lockScreen.start()
         updater.start()
+        wallpaper.start()
+        levels.onChange = { [weak self] kind, level, muted in
+            guard let self, self.settings.islandLevels else { return }
+            let notice: IslandNotice
+            switch kind {
+            case .volume:
+                let symbol = muted || level == 0 ? "speaker.slash.fill" : level < 0.34 ? "speaker.wave.1.fill" : level < 0.67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
+                notice = IslandNotice(symbol: symbol, title: muted ? "Muted" : "\(Int((level * 100).rounded()))%", detail: nil,
+                                      level: muted ? 0 : level)
+            case .brightness:
+                notice = IslandNotice(symbol: level < 0.5 ? "sun.min.fill" : "sun.max.fill",
+                                      title: "\(Int((level * 100).rounded()))%", detail: nil, tint: .systemYellow, level: level)
+            }
+            self.island.show(notice, duration: 1.6)
+        }
+        levels.start()
+        if !Self.isRunningTests {
+            diary.start()
+            diaryTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.diary.update(playbackState: self?.nowPlaying.playbackState) }
+            }
+        }
         if settings.hasCompletedOnboarding && settings.tourVersion < WhatsNewView.version {
             windows.showWhatsNew()
         }
@@ -217,6 +266,7 @@ final class AppEnvironment {
         screensaverFeed.start()
         observeContinuously(self) { env in env.updateSounds() }
         observeContinuously(self) { env in env.updateAudioTap() }
+        observeContinuously(self) { env in env.updateKeepAwake() }
     }
 
     func perform(_ action: HotkeyAction) {

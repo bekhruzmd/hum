@@ -10,6 +10,7 @@ final class DesktopController {
     private var occlusionTokens: [NSObjectProtocol] = []
     private var screenObserver: NSObjectProtocol?
     private var builtForMode: DesktopMode = .off
+    private var builtWithClock = false
 
     /// Just above the wallpaper; Finder's icons live at the higher desktop-icon level.
     static let level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1)
@@ -26,8 +27,10 @@ final class DesktopController {
         }
         observeContinuously(self) { controller in
             let mode = controller.environment.settings.desktopMode
-            if mode != controller.builtForMode {
+            let clock = controller.environment.settings.desktopClock != .none
+            if mode != controller.builtForMode || clock != controller.builtWithClock {
                 controller.builtForMode = mode
+                controller.builtWithClock = clock
                 controller.rebuild()
             }
         }
@@ -35,7 +38,7 @@ final class DesktopController {
 
     private func rebuild() {
         tearDown()
-        guard environment.settings.desktopMode != .off else { return }
+        guard environment.settings.desktopMode != .off || environment.settings.desktopClock != .none else { return }
         for screen in NSScreen.screens {
             windows.append(makeWindow(for: screen))
         }

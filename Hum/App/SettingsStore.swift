@@ -66,6 +66,25 @@ final class SettingsStore {
     var liveScene: LiveScene { didSet { defaults.set(liveScene.rawValue, forKey: "liveScene") } }
     /// Displays without a notch: the island as a pill in the menu bar (Classic) or floating below it.
     var islandClassicPill: Bool { didSet { defaults.set(islandClassicPill, forKey: "islandClassicPill") } }
+    /// Floating island: extra points below the menu bar.
+    var islandFloatingDrop: Double { didSet { defaults.set(islandFloatingDrop, forKey: "islandFloatingDrop") } }
+    /// Floating island stays above other apps' windows (off: windows can cover it).
+    var islandOnTop: Bool { didSet { defaults.set(islandOnTop, forKey: "islandOnTop") } }
+    /// With a monitor connected: put the island on the main display instead of at the notch.
+    var islandOnMainDisplay: Bool { didSet { defaults.set(islandOnMainDisplay, forKey: "islandOnMainDisplay") } }
+    var desktopClock: ClockFace { didSet { defaults.set(desktopClock.rawValue, forKey: "desktopClock") } }
+    var lockScreenClock: ClockFace { didSet { defaults.set(lockScreenClock.rawValue, forKey: "lockScreenClock") } }
+    /// Volume and brightness changes shown in the island.
+    var islandLevels: Bool { didSet { defaults.set(islandLevels, forKey: "islandLevels") } }
+    /// Desktop lyrics in a chosen colour instead of the album's.
+    var desktopLyricsCustomColor: Bool { didSet { defaults.set(desktopLyricsCustomColor, forKey: "desktopLyricsCustomColor") } }
+    var desktopLyricsColor: RGB {
+        didSet { if let data = try? JSONEncoder().encode(desktopLyricsColor) { defaults.set(data, forKey: "desktopLyricsColor") } }
+    }
+    var islandShowsHeart: Bool { didSet { defaults.set(islandShowsHeart, forKey: "islandShowsHeart") } }
+    var islandLeftButton: IslandLeftButton { didSet { defaults.set(islandLeftButton.rawValue, forKey: "islandLeftButton") } }
+    /// Keep the display awake while lyrics are on screen and music plays.
+    var keepAwakeWithLyrics: Bool { didSet { defaults.set(keepAwakeWithLyrics, forKey: "keepAwakeWithLyrics") } }
     /// The version of the "what's new" tour last shown.
     var tourVersion: Int { didSet { defaults.set(tourVersion, forKey: "tourVersion") } }
     /// The line being sung over the live scene.
@@ -157,6 +176,18 @@ final class SettingsStore {
         safariVideos = defaults.object(forKey: "safariVideos") as? Bool ?? true
         liveScene = LiveScene(rawValue: defaults.string(forKey: "liveScene") ?? "") ?? .kaleidoscope
         islandClassicPill = defaults.bool(forKey: "islandClassicPill")
+        islandFloatingDrop = defaults.object(forKey: "islandFloatingDrop") as? Double ?? 0
+        islandOnTop = defaults.object(forKey: "islandOnTop") as? Bool ?? true
+        islandOnMainDisplay = defaults.bool(forKey: "islandOnMainDisplay")
+        desktopClock = ClockFace(rawValue: defaults.string(forKey: "desktopClock") ?? "") ?? .none
+        lockScreenClock = ClockFace(rawValue: defaults.string(forKey: "lockScreenClock") ?? "") ?? .none
+        islandLevels = defaults.object(forKey: "islandLevels") as? Bool ?? true
+        desktopLyricsCustomColor = defaults.bool(forKey: "desktopLyricsCustomColor")
+        desktopLyricsColor = defaults.data(forKey: "desktopLyricsColor").flatMap { try? JSONDecoder().decode(RGB.self, from: $0) }
+            ?? RGB(r: 1, g: 0.8, b: 0.4)
+        islandShowsHeart = defaults.object(forKey: "islandShowsHeart") as? Bool ?? true
+        islandLeftButton = IslandLeftButton(rawValue: defaults.string(forKey: "islandLeftButton") ?? "") ?? .repeatMode
+        keepAwakeWithLyrics = defaults.object(forKey: "keepAwakeWithLyrics") as? Bool ?? true
         tourVersion = defaults.integer(forKey: "tourVersion")
         liveSceneLyrics = defaults.object(forKey: "liveSceneLyrics") as? Bool ?? true
         beatGlowIntensity = CinematicGlow.clamped(defaults.object(forKey: "beatGlowIntensity") as? Double ?? 1)

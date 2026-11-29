@@ -188,7 +188,7 @@ struct SettingsView: View {
         case .beatGlow: return !s.beatGlowEnabled
         case .sound: return !s.needleDropSound && !s.crackleSound
         case .screenSaver: return s.idleMinutes == 0 && !s.screensaverFeed
-        case .nowPlaying, .lyrics, .keys, .general, .liquidGlass: return false
+        case .nowPlaying, .lyrics, .keys, .general, .liquidGlass, .diary: return false
         }
     }
 
@@ -209,6 +209,7 @@ struct SettingsView: View {
                     .scrollContentBackground(.hidden)
             }
         case .sound: SoundSettingsPage(environment: environment)
+        case .diary: DiarySettingsPage(environment: environment)
         case .beatGlow: BeatGlowSettingsPage(environment: environment)
         case .keys:
             VStack(spacing: 0) {

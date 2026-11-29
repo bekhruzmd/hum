@@ -43,6 +43,9 @@ struct ScreenSaverSettingsPage: View {
                                  caption: "Lock your Mac while music plays: the player and the line being sung wait over the lock screen",
                                  isOn: $settings.lockScreenPlayer)
                     .disabled(!LockScreenController.isSupported)
+                if settings.lockScreenPlayer {
+                    ClockFacePicker(title: "Clock above the player", selection: $settings.lockScreenClock)
+                }
                 if !LockScreenController.isSupported {
                     Text("This version of macOS doesn't allow it.").font(.caption).foregroundStyle(.secondary)
                 }
