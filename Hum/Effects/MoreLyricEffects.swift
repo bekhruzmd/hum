@@ -114,17 +114,23 @@ struct SpiralEffect: LyricEffect {
         let current = Double(context.currentWordIndex ?? 0)
         ZStack {
             ForEach(words.indices, id: \.self) { index in
-                let step = Double(index) - current
-                let theta = step * 0.85 + context.time * 0.2
-                let radius = step == 0 ? 0 : context.fontSize * (1.1 + abs(step) * 0.9)
-                let fill = context.fillForLayoutWord(index)
+                let step: Double = Double(index) - current
+                let distance: Double = abs(step)
+                let theta: Double = step * 0.85 + context.time * 0.2
+                let radius: CGFloat = step == 0 ? 0 : context.fontSize * CGFloat(1.1 + distance * 0.9)
+                let sizeFactor: CGFloat = step == 0 ? 1.15 : CGFloat(max(0.5, 1 - distance * 0.12))
+                let opacity: Double = max(0.15, 1 - distance * 0.16)
+                let rotation: Double = step == 0 ? 0 : theta + .pi / 2
+                let x: CGFloat = CGFloat(cos(theta)) * radius
+                let y: CGFloat = CGFloat(sin(theta)) * radius * 0.7
+                let style: AnyShapeStyle = context.fillForLayoutWord(index) > 0
+                    ? AnyShapeStyle(context.palette.highlight) : AnyShapeStyle(.primary)
                 Text(words[index].text)
-                    .font(.system(size: context.fontSize * (step == 0 ? 1.15 : max(0.5, 1 - abs(step) * 0.12)),
-                                  weight: .bold, design: .rounded))
-                    .foregroundStyle(fill > 0 ? AnyShapeStyle(context.palette.highlight) : AnyShapeStyle(.primary))
-                    .opacity(max(0.15, 1 - abs(step) * 0.16))
-                    .rotationEffect(.radians(step == 0 ? 0 : theta + .pi / 2))
-                    .offset(x: cos(theta) * radius, y: sin(theta) * radius * 0.7)
+                    .font(.system(size: context.fontSize * sizeFactor, weight: .bold, design: .rounded))
+                    .foregroundStyle(style)
+                    .opacity(opacity)
+                    .rotationEffect(.radians(rotation))
+                    .offset(x: x, y: y)
                     .fixedSize()
             }
         }
