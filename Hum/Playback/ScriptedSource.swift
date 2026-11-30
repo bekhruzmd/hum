@@ -15,7 +15,8 @@ extension ScriptedSource {
     var name: String { id.displayName }
 
     var isRunning: Bool {
-        NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == id.bundleIdentifier }
+        // Asked every second: looks up one app instead of reading the details of all of them.
+        !NSRunningApplication.runningApplications(withBundleIdentifier: id.bundleIdentifier).isEmpty
     }
 
     func current() async throws -> PlaybackState? {

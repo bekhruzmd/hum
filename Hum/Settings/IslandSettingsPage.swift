@@ -6,112 +6,85 @@ struct IslandSettingsPage: View {
     var body: some View {
         SettingsPageScaffold(page: .island) {
             Section {
-                FeatureToggleRow(title: "Island", caption: "Around the notch while music plays (a pill under the menu bar on other displays)",
-                                 isOn: $settings.islandEnabled)
-                PreviewWell(height: 190) {
-                    IslandPreview(motion: settings.islandMotion, size: settings.islandSize, showsBars: settings.islandShowsBars,
+                Toggle("Island", isOn: $settings.islandEnabled).fontWeight(.semibold)
+            } footer: {
+                Text("Your music around the notch")
+            }
+
+            Section {
+                PreviewWell(height: 150) {
+                    IslandPreview(motion: settings.islandMotion, size: settings.islandSize, openScale: settings.islandScale, showsBars: settings.islandShowsBars,
                                   material: settings.surfaceMaterial, appearance: settings.glassAppearance)
                 }
             }
 
-            Section {
-                Picker("Open with", selection: $settings.islandTrigger) {
-                    ForEach(IslandTrigger.allCases) { Text($0.displayName).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                if settings.islandTrigger == .hover {
-                    LabeledSlider(title: "Hover delay", value: $settings.islandHoverDelay, range: 0...0.6, step: 0.02) { value in
-                        value < 0.01 ? "None" : String(format: "%.2f s", value)
-                    }
-                }
-                Picker("Motion", selection: $settings.islandMotion) {
-                    ForEach(IslandMotion.allCases) { Text($0.displayName).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                Toggle("Haptic feedback on open", isOn: $settings.islandHaptics)
-            } header: {
-                Text("Opening")
-            } footer: {
-                Text("You can also pull the island down with a drag or a two-finger swipe, and push it back up. When it's open, swipe sideways or click the dots to change page. Its glass is set under Liquid Glass.")
-                    .font(.caption).foregroundStyle(.secondary)
+            Section("Size") {
+                ChoiceRow("Player", selection: $settings.islandSize, options: IslandSize.allCases.map { ($0, $0.displayName) })
+                LabeledSlider(title: "Scale", value: $settings.islandScale, range: IslandModel.scales, step: 0.05) { "\(Int(($0 * 100).rounded()))%" }
             }
             .disabled(!settings.islandEnabled)
 
-            Section("Layout") {
-                Picker("Size", selection: $settings.islandSize) {
-                    ForEach(IslandSize.allCases) { Text($0.displayName).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                Toggle("Lyrics page", isOn: $settings.islandShowsLyrics)
-                Picker("Left button", selection: $settings.islandLeftButton) {
-                    ForEach(IslandLeftButton.allCases) { Text($0.title).tag($0) }
-                }
-                Toggle("Heart beside the song", isOn: $settings.islandShowsHeart)
-                    .disabled(settings.islandLeftButton == .like)
-                if NSScreen.screens.contains(where: { $0.safeAreaInsets.top > 0 }) {
-                    Picker("Shape", selection: $settings.islandFloats) {
-                        Text("Around the notch").tag(false)
-                        Text("Floating below it").tag(true)
-                    }
-                }
-                Picker("Display", selection: $settings.islandOnMainDisplay) {
-                    Text("At the MacBook's notch").tag(false)
-                    Text("On the main display").tag(true)
-                }
-                .help("With a monitor connected, the main display is the one with the menu bar.")
-                if NSScreen.screens.contains(where: { $0.safeAreaInsets.top == 0 }) {
-                    Picker("Without a notch", selection: $settings.islandClassicPill) {
-                        Text("Floating under the menu bar").tag(false)
-                        Text("Classic: in the menu bar").tag(true)
-                    }
-                    if !settings.islandClassicPill {
-                        LabeledSlider(title: "Floating height", value: $settings.islandFloatingDrop, range: 0...60, step: 2) {
-                            $0 == 0 ? "Top" : "\(Int($0)) pt"
-                        }
-                        Toggle("Floating island stays on top of windows", isOn: $settings.islandOnTop)
-                    }
-                }
-                Picker("Beside the notch", selection: $settings.islandRecord) {
-                    Text("Cover").tag(false)
-                    Text("Turning record").tag(true)
-                }
-                Toggle("Visualizer bars when closed", isOn: $settings.islandShowsBars)
+            GlassAppearanceSection(settings: settings)
+
+            Section("Player") {
+                ChoiceRow("Left of the notch", selection: $settings.islandRecord, options: [(false, "Cover"), (true, "Record")])
+                ChoiceRow("Right of it", selection: $settings.islandEar, options: IslandEarChoice.allCases.map { ($0, $0.rawValue) })
+                ChoiceRow("Button", selection: $settings.islandLeftButton, options: IslandLeftButton.allCases.map { ($0, $0.title) })
             }
             .disabled(!settings.islandEnabled)
 
             Section {
-                ForEach(IslandPage.widgets) { page in
-                    Toggle(isOn: Binding(
-                        get: { settings.islandWidgets.contains(page) },
-                        set: { on in
-                            if on { settings.islandWidgets.insert(page) } else { settings.islandWidgets.remove(page) }
-                        }
-                    )) {
-                        Label(page.title, systemImage: page.symbol)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
+                    IslandPageTile(title: "Lyrics", symbol: IslandPage.lyrics.symbol, isOn: $settings.islandShowsLyrics)
+                    ForEach(IslandPage.widgets) { page in
+                        IslandPageTile(title: page.title, symbol: page.symbol, isOn: Binding(
+                            get: { settings.islandWidgets.contains(page) },
+                            set: { on in
+                                if on { settings.islandWidgets.insert(page) } else { settings.islandWidgets.remove(page) }
+                            }
+                        ))
                     }
                 }
-                Toggle("Keep the island when nothing plays", isOn: $settings.islandShowsWhenIdle)
-                Toggle("Temperature beside the notch", isOn: $settings.islandShowsTemperature)
-                Toggle("Brief notices (audio output, timer, files)", isOn: $settings.islandNotices)
-                Toggle("Show volume and brightness changes", isOn: $settings.islandLevels)
-                    .disabled(!settings.islandNotices)
-                IslandCityField(weather: AppEnvironment.shared.weather)
+                if settings.islandWidgets.contains(.weather) || settings.islandShowsTemperature {
+                    IslandCityField(weather: AppEnvironment.shared.weather)
+                }
             } header: {
                 Text("Pages")
             } footer: {
-                Text("Open the island and swipe sideways with two fingers to go past the music. Drag files onto the notch to drop them in the Tray.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("Open the island and swipe sideways to reach them.")
             }
             .disabled(!settings.islandEnabled)
 
             Section("Behavior") {
-                Toggle("Peek open when the song changes", isOn: $settings.islandPeekOnTrackChange)
-                if settings.islandPeekOnTrackChange {
-                    LabeledSlider(title: "Peek length", value: $settings.islandPeekDuration, range: 1...8, step: 0.5) {
-                        String(format: "%.1f s", $0)
+                ChoiceRow("Open with", selection: $settings.islandTrigger, options: IslandTrigger.allCases.map { ($0, $0.displayName) })
+                ChoiceRow("Motion", selection: $settings.islandMotion, options: IslandMotion.allCases.map { ($0, $0.displayName) })
+                ChoiceRow("Peek at new songs", selection: $settings.islandPeek, options: IslandPeekChoice.allCases.map { ($0, $0.rawValue) })
+                ChoiceRow("Messages", selection: $settings.islandMessages, options: IslandMessageChoice.allCases.map { ($0, $0.rawValue) })
+                DisclosureGroup("More") {
+                    if settings.islandTrigger == .hover {
+                        LabeledSlider(title: "Hover delay", value: $settings.islandHoverDelay, range: 0...0.6, step: 0.02) { value in
+                            value < 0.01 ? "None" : String(format: "%.2f s", value)
+                        }
+                    }
+                    Toggle("Haptic feedback", isOn: $settings.islandHaptics)
+                    Toggle("Heart beside the song", isOn: $settings.islandShowsHeart)
+                        .disabled(settings.islandLeftButton == .like)
+                    Toggle("Stay when nothing plays", isOn: $settings.islandShowsWhenIdle)
+                    Toggle("Over full-screen apps", isOn: $settings.islandShowsOverFullScreen)
+                    if NSScreen.screens.contains(where: { $0.safeAreaInsets.top > 0 }) {
+                        ChoiceRow("Shape", selection: $settings.islandFloats, options: [(false, "Around the notch"), (true, "Floating")])
+                    }
+                    ChoiceRow("Show on", selection: $settings.islandOnMainDisplay, options: [(false, "MacBook"), (true, "Main display")])
+                    if NSScreen.screens.contains(where: { $0.safeAreaInsets.top == 0 }) {
+                        ChoiceRow("Without a notch", selection: $settings.islandClassicPill, options: [(false, "Floating"), (true, "Menu bar")])
+                    }
+                    if settings.islandFloats || (!settings.islandClassicPill && NSScreen.screens.contains(where: { $0.safeAreaInsets.top == 0 })) {
+                        LabeledSlider(title: "Floating height", value: $settings.islandFloatingDrop, range: 0...60, step: 2) {
+                            $0 == 0 ? "Top" : "\(Int($0)) pt"
+                        }
+                        Toggle("Stay above windows", isOn: $settings.islandOnTop)
                     }
                 }
-                Toggle("Show over full-screen apps", isOn: $settings.islandShowsOverFullScreen)
             }
             .disabled(!settings.islandEnabled)
         }
@@ -123,6 +96,7 @@ struct IslandSettingsPage: View {
 struct IslandPreview: View {
     let motion: IslandMotion
     let size: IslandSize
+    var openScale: Double = 1
     let showsBars: Bool
     var material: SurfaceMaterial = .frosted
     var appearance: GlassAppearance = .default
@@ -131,12 +105,13 @@ struct IslandPreview: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The preview is drawn at this fraction of real size.
-    private let scale: CGFloat = 0.62
+    private let scale: CGFloat = 0.5
     private let notch = CGSize(width: 188, height: 32)
 
     var body: some View {
         let closed = CGSize(width: (notch.width + 2 * IslandGeometry.earWidth) * scale, height: notch.height * scale)
-        let expanded = CGSize(width: size.expanded.width * scale, height: (size.expanded.height + notch.height) * scale)
+        let content = IslandModel.scaled(size.expanded, by: openScale)
+        let expanded = CGSize(width: content.width * scale, height: (content.height + notch.height) * scale)
         let current = open ? expanded : closed
         ZStack(alignment: .top) {
             LinearGradient(colors: [Color(red: 0.16, green: 0.22, blue: 0.38), Color(red: 0.36, green: 0.28, blue: 0.5)],
@@ -214,7 +189,7 @@ struct IslandPreview: View {
     }
 
     private func openContent(width: CGFloat) -> some View {
-        let art = size.artworkSize * scale
+        let art = size.artworkSize * scale * openScale
         return VStack(spacing: 6) {
             HStack {
                 HStack(spacing: 3) {
@@ -255,15 +230,11 @@ struct MaterialPicker: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        Picker("Material", selection: $selection) {
-            ForEach(SurfaceMaterial.allCases) { material in
-                Text(material.displayName).tag(material)
-                    .disabled(material == .liquidGlass && !SurfaceMaterial.isLiquidGlassAvailable)
-            }
-        }
-        .pickerStyle(.segmented)
+        ChoiceRow("Material", selection: $selection, options: SurfaceMaterial.allCases
+            .filter { $0 != .liquidGlass || SurfaceMaterial.isLiquidGlassAvailable || selection == .liquidGlass }
+            .map { ($0, $0.displayName) })
         if selection == .refractive {
-            Text("Refractive bends and splits the light at the edges, with a glare that catches the rim (after Liquid Glass Studio). It shows on the player over the idle screen, screensaver and desktop; the island and floating windows use Liquid Glass.")
+            Text("Bends the light at its edges (after Liquid Glass Studio), on the players and over your wallpaper.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         if !SurfaceMaterial.isLiquidGlassAvailable {
@@ -282,9 +253,44 @@ private struct IslandCityField: View {
     @State private var draft = ""
 
     var body: some View {
-        TextField("Weather city", text: $draft, prompt: Text("Uses your location"))
+        HStack {
+            Text("Weather for")
+            Spacer()
+            TextField("Weather city", text: $draft, prompt: Text("Where you are"))
+                .textFieldStyle(.plain)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 200)
+        }
             .onAppear { draft = weather.city }
             .onSubmit { weather.city = draft }
             .help("Leave empty to use Location. Press Return to save.")
+    }
+}
+
+/// One of the island's pages, as a tile you switch on and off.
+private struct IslandPageTile: View {
+    let title: String
+    let symbol: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Button { withAnimation(SettingsMotion.settle()) { isOn.toggle() } } label: {
+            VStack(spacing: 5) {
+                Image(systemName: symbol).font(.system(size: 14, weight: .medium)).frame(height: 18)
+                Text(title).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary.opacity(0.75)))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .background(isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary.opacity(0.06)),
+                        in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement()
+        .accessibilityLabel(title)
+        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { isOn.toggle() }
     }
 }

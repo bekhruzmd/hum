@@ -1,29 +1,26 @@
 import AppKit
 import SwiftUI
 
-struct ShortcutsSettingsTab: View {
+struct ShortcutsSection: View {
     let store: HotkeyStore
 
     var body: some View {
-        Form {
-            Section {
+        Section {
+            DisclosureGroup("Keyboard shortcuts") {
                 ForEach(HotkeyAction.allCases) { action in
                     LabeledContent(action.displayName) {
                         ShortcutRecorder(store: store, action: action)
                     }
                 }
-            } footer: {
-                HStack {
-                    Text("Shortcuts work in any app. Click a shortcut, then press the new keys (⌘, ⌃ or ⌥ required). ⎋ cancels, ⌫ clears.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                HStack(alignment: .top) {
+                    Text("They work in any app. Click one, then press new keys with ⌘, ⌃ or ⌥. ⎋ cancels, ⌫ clears.")
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    Button("Restore Defaults") { store.resetToDefaults() }
-                        .controlSize(.small)
+                    Button("Restore") { store.resetToDefaults() }
                 }
             }
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -43,8 +40,7 @@ struct ShortcutRecorder: View {
                 .monospacedDigit()
                 .frame(minWidth: 96)
         }
-        .buttonStyle(.bordered)
-        .tint(isRecording ? .accentColor : nil)
+        .foregroundStyle(isRecording ? Color.accentColor : .primary)
         .accessibilityLabel("\(action.displayName) shortcut")
         .accessibilityValue(store.bindings[action]?.displayString ?? "None")
         .onDisappear(perform: stop)

@@ -365,22 +365,114 @@ final class FloatingIslandHeightTests: XCTestCase {
 }
 
 final class LockScreenSafetyTests: XCTestCase {
+    private let sizes = [CGSize(width: 1280, height: 720), CGSize(width: 1512, height: 982), CGSize(width: 1800, height: 1169),
+                         CGSize(width: 2560, height: 1440), CGSize(width: 1440, height: 900)]
+
     /// Nothing Hum draws may reach the user picture and password field, or run off the top.
     @MainActor func testPlayerNeverCoversSigningIn() {
-        for size in [CGSize(width: 1280, height: 720), CGSize(width: 1512, height: 982), CGSize(width: 1800, height: 1169), CGSize(width: 2560, height: 1440)] {
+        for size in sizes {
             let screen = CGRect(origin: CGPoint(x: 100, y: -50), size: size)
-            for (expanded, lyrics) in [(false, false), (true, false), (false, true)] {
-                for clock in [false, true] {
-                    let frame = LockScreenController.frame(on: screen, expanded: expanded, lyrics: lyrics, clock: clock)
-                    if !expanded && !lyrics {
-                        XCTAssertGreaterThanOrEqual(frame.minY, screen.minY + screen.height * LockScreenBackdrop.clearBottom)
-                    }
-                    XCTAssertGreaterThanOrEqual(frame.minY, screen.minY)
-                    XCTAssertLessThanOrEqual(frame.maxY, screen.maxY - 40)
-                    XCTAssertGreaterThanOrEqual(frame.minX, screen.minX)
-                }
+            let frame = LockScreenController.frame(on: screen, fills: false)
+            XCTAssertGreaterThanOrEqual(frame.minY, screen.minY + size.height * LockScreenLayout.clearBottom - 1, "\(size)")
+            XCTAssertTrue(screen.contains(frame), "\(size)")
+            let layout = LockScreenLayout(size: size)
+            XCTAssertLessThanOrEqual(layout.cardCenter.y + LockScreenLayout.card.height / 2, size.height * (1 - LockScreenLayout.clearBottom), "\(size)")
+            XCTAssertEqual(LockScreenController.frame(on: screen, fills: true), screen)
+        }
+    }
+
+    @MainActor func testEverythingFitsAndNothingOverlaps() {
+        for size in sizes {
+            let layout = LockScreenLayout(size: size)
+            let bounds = LockScreenController.part(of: size, fills: false)
+            let card = CGRect(x: layout.cardCenter.x - 184, y: layout.cardCenter.y - 79, width: 368, height: 158)
+            let record = CGRect(x: layout.recordCenter.x - layout.record / 2, y: layout.recordCenter.y - layout.record / 2, width: layout.record, height: layout.record)
+            XCTAssertTrue(bounds.contains(card) && bounds.contains(record), "\(size)")
+            XCTAssertFalse(card.intersects(record))
+            let cover = CGRect(x: layout.bigCoverCenter.x - layout.bigCover / 2, y: layout.bigCoverCenter.y - layout.bigCover / 2, width: layout.bigCover, height: layout.bigCover)
+            XCTAssertGreaterThan(cover.minY, layout.clockCenter.y + layout.clockHeight * 0.7, "the clock stays clear of the cover")
+            XCTAssertLessThan(layout.smallCardCenter.y + LockScreenLayout.smallCard.height / 2, size.height)
+            XCTAssertTrue(card.contains(layout.coverInCard))
+        }
+    }
+
+    /// The scene is laid out on the screen, so a smaller window must show the same spot.
+    @MainActor func testWindowAndItsPartOfTheScreenAgree() {
+        let screen = CGRect(x: -300, y: 40, width: 1512, height: 982)
+        for fills in [true, false] {
+            let part = LockScreenController.part(of: screen.size, fills: fills), frame = LockScreenController.frame(on: screen, fills: fills)
+            XCTAssertEqual(frame.minX - screen.minX, part.minX)
+            XCTAssertEqual(screen.maxY - frame.maxY, part.minY)
+            XCTAssertEqual(frame.size, part.size)
+        }
+    }
+}
+
+/// What the lock screen really draws, in windows like the real ones. The player's window is smaller
+/// than the scene laid out for the screen, and once showed an empty piece of it.
+final class LockScreenPictureTests: XCTestCase {
+    private let screen = CGSize(width: 1512, height: 982)
+
+    @MainActor private func picture(_ model: LockScreenModel, fills: Bool) throws -> NSBitmapImageRep {
+        let environment = AppEnvironment()
+        environment.nowPlaying.setPreviewState(PlaybackState(
+            track: Track(title: "Song", artist: "A", album: "x", duration: 200, artworkURL: nil, player: .spotify),
+            position: 4, isPlaying: false, fetchedAt: Date()))
+        let part = LockScreenController.part(of: screen, fills: fills)
+        model.windowFrame = part
+        let window = NSPanel(contentRect: CGRect(origin: .zero, size: part.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.host(InteractiveHostingView(rootView: LockScreenPlayerView(environment: environment, model: model, screen: screen)))
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+        // Hum's own window as the window server has it; an ordinary view capture misses SwiftUI's layers.
+        typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        let symbol = try XCTUnwrap(dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"))
+        let capture = unsafeBitCast(symbol, to: Capture.self)
+        var captured: CGImage?
+        for _ in 0..<4 where captured == nil || captured!.width < 10 {
+            captured = capture(.null, 8, UInt32(window.windowNumber), 1)?.takeRetainedValue()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        }
+        guard let captured, captured.width > 10 else { window.discard(); throw XCTSkip("no window server to draw on") }
+        let image = NSBitmapImageRep(cgImage: captured)
+        window.discard()
+        return image
+    }
+
+    /// Whether anything is drawn within `radius` of a point on the screen.
+    private func drawn(_ image: NSBitmapImageRep, at point: CGPoint, part: CGRect, radius: CGFloat = 12) -> Bool {
+        let scale = CGFloat(image.pixelsWide) / part.width
+        for dx in stride(from: -radius, through: radius, by: 4) {
+            for dy in stride(from: -radius, through: radius, by: 4) {
+                let x = Int((point.x - part.minX + dx) * scale), y = Int((point.y - part.minY + dy) * scale)
+                guard x >= 0, y >= 0, x < image.pixelsWide, y < image.pixelsHigh else { continue }
+                if let color = image.colorAt(x: x, y: y), color.alphaComponent > 0.3 { return true }
             }
         }
+        return false
+    }
+
+    @MainActor func testThePlayerIsInsideItsOwnWindow() throws {
+        let layout = LockScreenLayout(size: screen), part = LockScreenController.part(of: screen, fills: false)
+        let image = try picture(LockScreenModel(), fills: false)
+        XCTAssertTrue(drawn(image, at: layout.recordCenter, part: part), "the record")
+        XCTAssertTrue(drawn(image, at: layout.coverInCard, part: part), "the cover in the card")
+        XCTAssertTrue(drawn(image, at: CGPoint(x: layout.cardCenter.x, y: layout.cardCenter.y + 50), part: part), "the play button")
+        // And nothing where there should be nothing.
+        XCTAssertFalse(drawn(image, at: CGPoint(x: part.minX + 8, y: part.minY + 8), part: part, radius: 4))
+    }
+
+    @MainActor func testTheAlbumScreensAreWhereTheyShouldBe() throws {
+        let layout = LockScreenLayout(size: screen), part = LockScreenController.part(of: screen, fills: true)
+        let cover = LockScreenModel()
+        cover.go(to: .cover)
+        XCTAssertTrue(drawn(try picture(cover, fills: true), at: layout.bigCoverCenter, part: part))
+        let lyrics = LockScreenModel()
+        lyrics.go(to: .lyrics)
+        XCTAssertTrue(drawn(try picture(lyrics, fills: true), at: layout.thumbnailCenter, part: part))
     }
 }
 
@@ -388,17 +480,72 @@ final class LockScreenModelTests: XCTestCase {
     @MainActor func testGoingBackShowsSignInAgain() {
         let model = LockScreenModel()
         XCTAssertFalse(model.fillsScreen)
-        model.expanded = true
+        model.go(to: .cover)
         XCTAssertTrue(model.fillsScreen)
-        model.expanded = false
-        model.showsLyrics = true
+        model.go(to: .lyrics)
+        model.showsClockMenu = true
         XCTAssertTrue(model.fillsScreen)
         model.backToPlayer()
         XCTAssertFalse(model.fillsScreen)
+        XCTAssertFalse(model.showsClockMenu, "the menu goes with the album")
+    }
+
+    func testClockGlyphsHaveAShape() {
+        for font in LockClockFont.allCases {
+            let size = TextShape.size("12:58", font.nsFont(100))
+            XCTAssertGreaterThan(size.width, 60, font.title)
+            let path = TextShape(text: "12:58", font: font.nsFont(100)).path(in: CGRect(x: 0, y: 0, width: 400, height: 120))
+            XCTAssertEqual(path.boundingRect.midX, 200, accuracy: 1)
+            XCTAssertEqual(path.boundingRect.midY, 60, accuracy: 1)
+        }
+        XCTAssertTrue(TextShape(text: "", font: .systemFont(ofSize: 10)).path(in: CGRect(x: 0, y: 0, width: 10, height: 10)).isEmpty)
     }
 }
 
 final class HostedWindowTests: XCTestCase {
+    /// Hidden windows used to keep drawing: after the first lock Hum paid for the lock screen for good.
+    @MainActor func testDiscardedWindowsStopDrawing() {
+        final class Counter { var frames = 0 }
+        struct Ticking: View {
+            let counter: Counter
+            var body: some View {
+                TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
+                    let _ = (counter.frames += 1)
+                    Color.red
+                }
+            }
+        }
+        let counter = Counter()
+        let window = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 40, height: 40), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0.02
+        window.host(NSHostingView(rootView: Ticking(counter: counter)))
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        XCTAssertGreaterThan(counter.frames, 3)
+        window.discard()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        let after = counter.frames
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        XCTAssertEqual(counter.frames, after)
+    }
+
+    /// The bars' animation has to survive being taken out of a window and put back.
+    @MainActor func testBarsDanceAgainAfterReturningToAWindow() {
+        let window = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 40, height: 40), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let bars = BarsView()
+        bars.show(dances: true, color: .white, barWidth: 3, height: 14)
+        XCTAssertFalse(bars.isDancing)
+        window.contentView?.addSubview(bars)
+        XCTAssertTrue(bars.isDancing)
+        bars.removeFromSuperview()
+        window.contentView?.addSubview(bars)
+        XCTAssertTrue(bars.isDancing)
+        bars.show(dances: false, color: .white, barWidth: 3, height: 14)
+        XCTAssertFalse(bars.isDancing)
+    }
+
     /// Resizing a window while its SwiftUI content animates used to crash Hum on the lock screen.
     @MainActor func testResizingWhileAnimatingIsSafe() {
         let environment = AppEnvironment()
@@ -410,17 +557,68 @@ final class HostedWindowTests: XCTestCase {
         let window = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.alphaValue = 0.02
-        window.host(InteractiveHostingView(rootView: LockScreenPlayerView(environment: environment, model: model)))
+        window.host(InteractiveHostingView(rootView: LockScreenPlayerView(environment: environment, model: model, screen: screen.size)))
         window.orderFrontRegardless()
+        let stages: [LockScreenModel.Stage] = [.cover, .lyrics, .cover, .player]
         for i in 1...45 {
-            withAnimation(.snappy) {
-                if i % 3 == 0 { model.showsLyrics.toggle(); model.expanded = false } else { model.expanded.toggle() }
+            withAnimation(LockScreenPlayerView.move) {
+                model.go(to: stages[i % 4])
+                if i % 4 == 1 { model.showsClockMenu.toggle() }
             }
-            let wanted = LockScreenController.frame(on: screen, expanded: model.expanded, lyrics: model.showsLyrics, clock: false)
+            let wanted = LockScreenController.frame(on: screen, fills: model.fillsScreen)
+            model.windowFrame = LockScreenController.part(of: screen.size, fills: model.fillsScreen)
             window.setFrame(wanted, display: true)
             RunLoop.main.run(until: Date().addingTimeInterval(i % 5 == 0 ? 0.3 : 0.04))
             XCTAssertEqual(window.frame.size, wanted.size, "SwiftUI resized the window")
         }
         window.orderOut(nil)
+    }
+}
+
+final class ScreensaverUpdateTests: XCTestCase {
+    private var folder: URL!
+
+    override func setUpWithError() throws {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("HumSaverTest-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws { try FileManager.default.removeItem(at: folder) }
+
+    private func saver(_ name: String, build: String, id: String = "com.yourname.hum.saver") throws -> URL {
+        let url = folder.appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: url.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        let data = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": id, "CFBundleVersion": build],
+                                                      format: .xml, options: 0)
+        try data.write(to: url.appendingPathComponent("Contents/Info.plist"))
+        return url
+    }
+
+    private func build(_ url: URL) -> String? {
+        NSDictionary(contentsOf: url.appendingPathComponent("Contents/Info.plist"))?["CFBundleVersion"] as? String
+    }
+
+    func testOlderCopyIsReplacedAndNothingIsLeftBehind() throws {
+        let new = try saver("New.saver", build: "12"), old = try saver("Hum.saver", build: "9")
+        XCTAssertTrue(try ScreensaverInstaller.updateInstalledCopy(from: new, at: old))
+        XCTAssertEqual(build(old), "12")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted(), ["Hum.saver", "New.saver"])
+        XCTAssertFalse(try ScreensaverInstaller.updateInstalledCopy(from: new, at: old), "already current")
+    }
+
+    func testNewerCopyStays() throws {
+        let new = try saver("New.saver", build: "12"), installed = try saver("Hum.saver", build: "13")
+        XCTAssertFalse(try ScreensaverInstaller.updateInstalledCopy(from: new, at: installed))
+        XCTAssertEqual(build(installed), "13")
+    }
+
+    func testNeverInstallsOrReplacesSomethingElse() throws {
+        let new = try saver("New.saver", build: "12")
+        let missing = folder.appendingPathComponent("Hum.saver")
+        XCTAssertFalse(try ScreensaverInstaller.updateInstalledCopy(from: new, at: missing))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: missing.path))
+        let other = try saver("Other.saver", build: "1", id: "com.example.other")
+        XCTAssertFalse(try ScreensaverInstaller.updateInstalledCopy(from: new, at: other))
+        XCTAssertEqual(build(other), "1")
     }
 }

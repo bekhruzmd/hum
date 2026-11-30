@@ -10,9 +10,10 @@ struct ConstellationEffect: LyricEffect {
     func render(_ context: LyricRenderContext) -> some View {
         let words = context.line.words
         let current = context.currentWordIndex.flatMap { words.indices.contains($0) ? $0 : nil }
+        LyricInkReader(palette: context.palette) { ink in
         VStack(alignment: context.alignment.horizontalAlignment, spacing: context.fontSize * 0.45) {
             Canvas { canvas, size in
-                ConstellationRenderer(context: context, size: size).draw(in: &canvas)
+                ConstellationRenderer(context: context, size: size, light: ink).draw(in: &canvas)
             } symbols: {
                 ForEach(words.indices, id: \.self) { index in
                     Text(words[index].text)
@@ -25,17 +26,43 @@ struct ConstellationEffect: LyricEffect {
                         .font(.system(size: context.fontSize * 1.5, weight: .heavy, design: .rounded))
                         .foregroundStyle(.primary)
                         .tag(ConstellationRenderer.bigWordTag)
+                    if current > 0 {
+                        Text(words[current - 1].text)
+                            .font(.system(size: context.fontSize * 1.5, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.primary)
+                            .tag(ConstellationRenderer.lastWordTag)
+                    }
                 }
             }
             .frame(height: context.fontSize * 8.5)
-            Text(context.line.displayText)
+            // The whole line, brightening as far as it has been sung.
+            SungLine(words: words.map(\.text), text: context.line.displayText,
+                     lit: words.map { ((LyricMotion.smooth((context.time - $0.start) / 0.25)) * 5).rounded() / 5 })
+                .equatable()
                 .font(.system(size: context.fontSize * 0.44, weight: .medium, design: .rounded))
-                .foregroundStyle(.primary.opacity(0.48))
                 .multilineTextAlignment(context.alignment.textAlignment)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: context.alignment.frameAlignment)
+        }
+    }
+}
+
+/// Compared before it's drawn: it only changes as a word begins.
+private struct SungLine: View, Equatable {
+    let words: [String]
+    let text: String
+    let lit: [Double]
+
+    var body: some View {
+        if words.isEmpty {
+            Text(text).foregroundStyle(.primary.opacity(0.48))
+        } else {
+            words.indices.reduce(Text("")) { line, index in
+                line + Text(index > 0 ? " " + words[index] : words[index]).foregroundStyle(.primary.opacity(0.36 + 0.44 * lit[index]))
+            }
+        }
     }
 }
 
@@ -451,9 +478,11 @@ struct ConstellationLayout {
 
 struct ConstellationRenderer {
     static let bigWordTag = -1
+    static let lastWordTag = -2
 
     let context: LyricRenderContext
     let size: CGSize
+    let light: Color
 
     private var font: CGFloat { context.fontSize }
     private var ink: Color { .primary }
@@ -531,8 +560,15 @@ struct ConstellationRenderer {
             let travel = ease(min(1, appear * 1.8))
             let focus = CGPoint(x: origin.x + (point.x - origin.x) * travel,
                                 y: origin.y + (point.y - origin.y) * travel)
+            ring(at: point, age: context.age(current), canvas: &canvas)
             reticle(at: focus, appear: max(0.65, appear), canvas: &canvas)
-            bigWord(appear: appear, canvas: &canvas)
+            if current > 0 {
+                let gone = LyricMotion.smooth(context.age(current) / 0.16)
+                if gone < 1 { word(Self.lastWordTag, scale: 1 + 0.03 * gone, lift: font * 0.35 * gone, opacity: 1 - gone, soft: font * 0.14 * gone, canvas: &canvas) }
+            }
+            let age = context.age(current)
+            word(Self.bigWordTag, scale: 1.1 - 0.1 * LyricMotion.place(age / 0.4), lift: -font * 0.14 * (1 - LyricMotion.settle(age / 0.3)),
+                 opacity: LyricMotion.clamp(age / 0.08), soft: font * 0.13 * (1 - LyricMotion.settle(age / 0.18)), canvas: &canvas)
         }
     }
 
@@ -556,7 +592,7 @@ struct ConstellationRenderer {
         var path = Path()
         path.move(to: a)
         path.addLine(to: end)
-        canvas.stroke(path, with: .color(context.palette.highlight.opacity(alpha * 0.12)),
+        canvas.stroke(path, with: .color(light.opacity(alpha * 0.12)),
                       style: StrokeStyle(lineWidth: max(2, font * 0.12), lineCap: .round))
         canvas.stroke(path, with: .color(ink.opacity(alpha * 0.75)),
                       style: StrokeStyle(lineWidth: max(0.6, font * 0.025), lineCap: .round))
@@ -565,7 +601,7 @@ struct ConstellationRenderer {
     private func dot(at point: CGPoint, radius: CGFloat, alpha: Double, canvas: inout GraphicsContext) {
         let rect = CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)
         canvas.fill(Path(ellipseIn: rect.insetBy(dx: -radius * 1.5, dy: -radius * 1.5)),
-                    with: .radialGradient(Gradient(colors: [context.palette.highlight.opacity(0.5 * alpha), .clear]),
+                    with: .radialGradient(Gradient(colors: [light.opacity(0.5 * alpha), .clear]),
                                           center: point, startRadius: 0, endRadius: radius * 2.5))
         canvas.fill(Path(ellipseIn: rect), with: .color(ink.opacity(alpha)))
     }
@@ -589,7 +625,7 @@ struct ConstellationRenderer {
         let radius = font * (0.32 + 0.12 * ease(appear))
         canvas.fill(Path(ellipseIn: CGRect(x: point.x - radius * 3, y: point.y - radius * 3,
                                           width: radius * 6, height: radius * 6)),
-                    with: .radialGradient(Gradient(colors: [context.palette.highlight.opacity(0.48 * appear), .clear]),
+                    with: .radialGradient(Gradient(colors: [light.opacity(0.48 * appear), .clear]),
                                           center: point, startRadius: 0, endRadius: radius * 3))
         var sparkle = canvas
         sparkle.translateBy(x: point.x, y: point.y)
@@ -610,18 +646,28 @@ struct ConstellationRenderer {
         return path
     }
 
-    private func bigWord(appear: Double, canvas: inout GraphicsContext) {
-        guard let symbol = canvas.resolveSymbol(id: Self.bigWordTag) else { return }
-        let scale = min(1, max(1, size.width - font * 0.4) / max(1, symbol.size.width))
-        let measured = CGSize(width: symbol.size.width * scale, height: symbol.size.height * scale)
-        let origin = CGPoint(x: (size.width - measured.width) / 2,
-                             y: size.height - measured.height - font * 0.12)
-        var glow = canvas
-        glow.opacity = ease(appear)
-        glow.addFilter(.shadow(color: context.palette.highlight.opacity(0.6 * appear), radius: font * 0.4))
-        glow.translateBy(x: origin.x, y: origin.y)
-        glow.scaleBy(x: scale, y: scale)
-        glow.draw(symbol, at: .zero, anchor: .topLeading)
+    /// A fine ring let go by the star as its word is sung.
+    private func ring(at point: CGPoint, age: Double, canvas: inout GraphicsContext) {
+        let t = LyricMotion.clamp(age / 0.7)
+        guard t > 0, t < 1 else { return }
+        let radius = font * CGFloat(0.2 + 1.15 * LyricMotion.settle(t))
+        canvas.stroke(Path(ellipseIn: CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)),
+                      with: .color(light.opacity(0.6 * (1 - t))), lineWidth: max(0.5, font * 0.05 * (1 - t)))
+    }
+
+    private func word(_ tag: Int, scale grow: Double, lift: CGFloat, opacity: Double, soft: CGFloat, canvas: inout GraphicsContext) {
+        guard opacity > 0, let symbol = canvas.resolveSymbol(id: tag) else { return }
+        let fit = min(1, max(1, size.width - font * 0.6) / max(1, symbol.size.width))
+        let scale = fit * CGFloat(grow)
+        let center = CGPoint(x: size.width / 2, y: size.height - symbol.size.height * fit / 2 - font * 0.12 - lift)
+        var layer = canvas
+        layer.opacity = opacity
+        if soft > 0.3 { layer.addFilter(.blur(radius: soft)) }
+        // The halo belongs to the word that has landed; one in motion is too quick to need it.
+        if tag == Self.bigWordTag, soft <= 0.3 { layer.addFilter(.shadow(color: light.opacity(0.5), radius: font * 0.3)) }
+        layer.translateBy(x: center.x, y: center.y)
+        layer.scaleBy(x: scale, y: scale)
+        layer.draw(symbol, at: .zero, anchor: .center)
     }
 }
 

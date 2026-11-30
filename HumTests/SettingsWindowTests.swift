@@ -237,3 +237,189 @@ final class GlassAppearanceTests: XCTestCase {
         XCTAssertEqual(SurfaceMaterial.liquidGlass.resolved(reduceTransparency: true), .solid)
     }
 }
+
+final class SettingsSliderTests: XCTestCase {
+    func testValuesLandOnStepsInsideTheRange() {
+        XCTAssertEqual(LabeledSlider.snapped(0.93, in: 0.85...1.4, step: 0.05), 0.95, accuracy: 1e-9)
+        XCTAssertEqual(LabeledSlider.snapped(9, in: 0.85...1.4, step: 0.05), 1.4, accuracy: 1e-9)
+        XCTAssertEqual(LabeledSlider.snapped(-9, in: 0...3, step: 0.1), 0)
+        XCTAssertEqual(LabeledSlider.snapped(.nan, in: 2...3, step: 0.1), 2)
+    }
+
+    func testFractionIsBounded() {
+        XCTAssertEqual(LabeledSlider.fraction(1, in: 0...2), 0.5)
+        XCTAssertEqual(LabeledSlider.fraction(5, in: 0...2), 1)
+        XCTAssertEqual(LabeledSlider.fraction(1, in: 1...1), 0)
+        XCTAssertEqual(LabeledSlider.fraction(.nan, in: 0...2), 0)
+    }
+}
+
+final class SettingsThemeTests: XCTestCase {
+    /// Whatever the cover, text has to be readable on the window it colors.
+    func testTextStaysReadableOnAnyCover() {
+        let steps = stride(from: 0.0, through: 1.0, by: 0.2)
+        for r in steps { for g in steps { for b in steps {
+            for second in [RGB(r: 1, g: 1, b: 1), RGB(r: 0, g: 0, b: 0), RGB(r: 0.9, g: 0.4, b: 0.2)] {
+                let theme = SettingsTheme(palette: AlbumPalette(colors: [RGB(r: r, g: g, b: b), second]))
+                let ink = theme.isLight ? RGB(r: 0, g: 0, b: 0) : RGB(r: 1, g: 1, b: 1)
+                for back in [theme.base, theme.glow] {
+                    // Text is a little see-through: 85% of the way to its color.
+                    let text = RGB(r: back.r + (ink.r - back.r) * 0.85, g: back.g + (ink.g - back.g) * 0.85, b: back.b + (ink.b - back.b) * 0.85)
+                    XCTAssertGreaterThanOrEqual(SettingsTheme.contrast(text, back), 7, "\(r) \(g) \(b)")
+                }
+            }
+        } } }
+    }
+
+    func testBrightCoversAreLightAndDarkOnesDark() {
+        XCTAssertTrue(SettingsTheme(palette: .init(colors: [RGB(r: 0.95, g: 0.65, b: 0.5), RGB(r: 1, g: 0.8, b: 0.7)])).isLight)
+        XCTAssertFalse(SettingsTheme(palette: .init(colors: [RGB(r: 0.1, g: 0.12, b: 0.2), RGB(r: 0.3, g: 0.2, b: 0.2)])).isLight)
+        XCTAssertFalse(SettingsTheme(palette: .init(colors: [])).isLight)
+    }
+}
+
+final class SettingsChoicesTests: XCTestCase {
+    private var suite = ""
+    private var defaults: UserDefaults!
+
+    override func setUpWithError() throws {
+        suite = "HumChoices-" + UUID().uuidString
+        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    }
+
+    override func tearDown() { defaults.removePersistentDomain(forName: suite) }
+
+    /// Picking any choice reads back as that choice, also after a restart.
+    @MainActor
+    func testEveryChoiceReadsBack() {
+        let settings = SettingsStore(defaults: defaults)
+        for choice in IslandEarChoice.allCases { settings.islandEar = choice; XCTAssertEqual(SettingsStore(defaults: defaults).islandEar, choice) }
+        for choice in IslandMessageChoice.allCases { settings.islandMessages = choice; XCTAssertEqual(SettingsStore(defaults: defaults).islandMessages, choice) }
+        for choice in IslandPeekChoice.allCases { settings.islandPeek = choice; XCTAssertEqual(SettingsStore(defaults: defaults).islandPeek, choice) }
+        for choice in LyricLinesChoice.allCases { settings.lyricLines = choice; XCTAssertEqual(SettingsStore(defaults: defaults).lyricLines, choice) }
+        for choice in GlowMotionChoice.allCases { settings.glowMotion = choice; XCTAssertEqual(SettingsStore(defaults: defaults).glowMotion, choice) }
+    }
+
+    /// Opening Settings only reads: what was set before is never rounded or tidied.
+    @MainActor
+    func testLookingChangesNothing() {
+        let settings = SettingsStore(defaults: defaults)
+        settings.islandPeekOnTrackChange = true
+        settings.islandPeekDuration = 6.5
+        settings.islandShowsBars = true
+        settings.islandShowsTemperature = true
+        settings.compactMode = true
+        settings.visibleLinesMode = .three
+        _ = (settings.islandPeek, settings.islandEar, settings.islandMessages, settings.lyricLines, settings.glowMotion)
+        XCTAssertEqual(settings.islandPeekDuration, 6.5)
+        XCTAssertTrue(settings.islandShowsTemperature)
+        XCTAssertEqual(settings.visibleLinesMode, .three)
+        // Choosing what's already chosen keeps the temperature for when nothing plays.
+        settings.islandEar = .bars
+        XCTAssertTrue(settings.islandShowsTemperature)
+    }
+}
+
+/// The controls under a real mouse, on values of their own.
+@MainActor
+final class SettingsMouseTests: XCTestCase {
+    private final class Box: ObservableObject {
+        @Published var level = 0.0
+        @Published var choice = 1
+        @Published var open = false
+        @Published var presses = 0
+    }
+
+    private struct Controls: View {
+        @ObservedObject var box: Box
+
+        var body: some View {
+            VStack(spacing: 0) {
+                LabeledSlider(title: "Level", value: $box.level, range: 0...1, step: 0.25) { "\($0)" }.frame(height: 40)
+                ChoiceRow("Choice", selection: $box.choice, options: [(1, "AAAA"), (2, "BBBB"), (3, "CCCC")]).frame(height: 40)
+                Button { box.presses += 1 } label: { Text("Press").frame(width: 200) }.buttonStyle(SettingsButtonStyle()).frame(height: 40)
+                Spacer()
+            }
+            .frame(width: 400, height: 160)
+        }
+    }
+
+    private func send(_ window: NSWindow, _ type: NSEvent.EventType, _ x: CGFloat, _ top: CGFloat) throws {
+        let event = try XCTUnwrap(NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: 160 - top), modifierFlags: [],
+                                                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                     context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        window.sendEvent(event)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    }
+
+    func testClicksAndDrags() throws {
+        let box = Box()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 160), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.host(InteractiveHostingView(rootView: Controls(box: box)))
+        window.makeKeyAndOrderFront(nil)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+
+        // The track runs from x 108 to 344. A click in its middle, then a drag past the end.
+        try send(window, .leftMouseDown, 226, 20)
+        try send(window, .leftMouseUp, 226, 20)
+        XCTAssertEqual(box.level, 0.5, "a click sets the nearest step")
+        try send(window, .leftMouseDown, 226, 20)
+        try send(window, .leftMouseDragged, 300, 20)
+        XCTAssertEqual(box.level, 0.75, "a drag follows the pointer")
+        try send(window, .leftMouseDragged, 399, 20)
+        try send(window, .leftMouseUp, 399, 20)
+        XCTAssertEqual(box.level, 1, "and stops at the end")
+
+        // The pills sit at the right edge; the last one ends there.
+        try send(window, .leftMouseDown, 385, 60)
+        try send(window, .leftMouseUp, 385, 60)
+        XCTAssertEqual(box.choice, 3)
+
+        try send(window, .leftMouseDown, 200, 100)
+        try send(window, .leftMouseUp, 200, 100)
+        XCTAssertEqual(box.presses, 1)
+        window.discard()
+    }
+}
+
+final class GlowLightTests: XCTestCase {
+    func testAStyleFromANewerHumKeepsTheRest() throws {
+        let value = try JSONDecoder().decode(GlowAppearance.self, from: Data(#"{"style":"aurora","thickness":1.7,"followsLyrics":false}"#.utf8))
+        XCTAssertEqual(value.style, .line)
+        XCTAssertEqual(value.thickness, 1.7)
+        XCTAssertFalse(value.followsLyrics)
+        XCTAssertEqual(try JSONDecoder().decode(GlowAppearance.self, from: Data("{}".utf8)).style, .orbit, "before styles were stored")
+    }
+
+    func testEveryStyleSurvivesSaving() throws {
+        for style in GlowStyle.allCases {
+            var a = GlowAppearance()
+            a.style = style
+            XCTAssertEqual(try JSONDecoder().decode(GlowAppearance.self, from: JSONEncoder().encode(a)).style, style)
+        }
+        XCTAssertEqual(Set(GlowStyle.allCases.map(\.shaderIndex)).count, GlowStyle.allCases.count)
+    }
+
+    /// Only following the words (not listening) still counts as moving, and looking keeps it so.
+    @MainActor
+    func testWordsOnlyStaysWordsOnly() throws {
+        let suite = "HumGlow-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsStore(defaults: defaults)
+        settings.audioReactive = false
+        XCTAssertEqual(settings.glowMotion, .beat)
+        settings.glowMotion = .beat
+        XCTAssertFalse(settings.audioReactive)
+    }
+
+    @MainActor
+    func testFlashShowsThenEnds() {
+        let flash = GlowFlash(), start = Date()
+        XCTAssertEqual(flash.pulse(at: start), 0)
+        flash.begin(at: start)
+        XCTAssertGreaterThan(flash.pulse(at: start.addingTimeInterval(0.06)), 0.8)
+        XCTAssertEqual(flash.pulse(at: start.addingTimeInterval(GlowFlash.length + 0.1)), 0)
+    }
+}

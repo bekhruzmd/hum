@@ -47,7 +47,7 @@ final class DesktopController {
     private func tearDown() {
         occlusionTokens.forEach(NotificationCenter.default.removeObserver)
         occlusionTokens.removeAll()
-        windows.forEach { $0.orderOut(nil) }
+        windows.forEach { $0.discard() }
         windows.removeAll()
     }
 

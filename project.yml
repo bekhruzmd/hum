@@ -9,6 +9,10 @@ settings:
   base:
     SWIFT_VERSION: "5.10"
     MACOSX_DEPLOYMENT_TARGET: "14.0"
+  configs:
+    Release:
+      # Without this, Xcode adds get-task-allow, which lets other programs attach to Hum.
+      CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
 
 targets:
   Hum:
@@ -28,7 +32,7 @@ targets:
         INFOPLIST_FILE: Hum/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "0.2.1"
-        CURRENT_PROJECT_VERSION: "12"
+        CURRENT_PROJECT_VERSION: "15"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - target: HumSaver
@@ -70,7 +74,7 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         SKIP_INSTALL: YES
         MARKETING_VERSION: "0.2.1"
-        CURRENT_PROJECT_VERSION: "12"
+        CURRENT_PROJECT_VERSION: "15"
 
   # The Hum screensaver. Shares the scene and effect code with the app; it gets now-playing
   # data from a feed file the app writes (see ScreensaverFeed).
@@ -90,6 +94,7 @@ targets:
       - Hum/Surfaces/Cinematic/StudioGlass.metal
       - Hum/Surfaces/Cinematic/DisplayEdgeGeometry.swift
       - Hum/Surfaces/Cinematic/DisplayEdgeGlow.swift
+      - Hum/Surfaces/Cinematic/LineMotion.swift
       - Hum/Surfaces/Cinematic/MonochromeArtwork.swift
       - Hum/Surfaces/Cinematic/ScreensaverFeed.swift
       - Hum/Surfaces/Cinematic/ScreensaverCommand.swift
@@ -108,7 +113,7 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         SKIP_INSTALL: YES
         MARKETING_VERSION: "0.2.1"
-        CURRENT_PROJECT_VERSION: "12"
+        CURRENT_PROJECT_VERSION: "15"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
   HumTests:

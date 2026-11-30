@@ -82,7 +82,7 @@ struct IdleScreenView: View {
                     }
                 }
                 .id(index ?? -1)
-                .transition(.opacity)
+                .transition(.lyricLine)
                 .animation(.easeInOut(duration: 0.35), value: index)
             }
         }

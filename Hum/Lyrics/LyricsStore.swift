@@ -39,6 +39,11 @@ final class LyricsStore {
         return nil
     }
 
+    #if DEBUG
+    /// Injects lyrics for previews and snapshot tests.
+    func setPreviewLines(_ lines: [LyricLine]) { state = .loaded(.synced(lines)) }
+    #endif
+
     private func rebuildTimedLines() {
         if case .loaded(.synced(let lines)) = state {
             timedLines = WordTimingEstimator.timedLines(from: lines, trackDuration: track?.duration ?? 0)

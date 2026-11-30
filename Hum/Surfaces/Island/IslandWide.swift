@@ -78,6 +78,7 @@ struct IslandWideContent: View {
             .padding(.bottom, 14)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .modifier(GlassLegibility())
+            .modifier(IslandScaled(scale: model.scale))
         }
     }
 

@@ -85,9 +85,20 @@ final class SettingsStore {
     var islandRecord: Bool { didSet { defaults.set(islandRecord, forKey: "islandRecord") } }
     /// Float below the menu bar even on a Mac with a notch.
     var islandFloats: Bool { didSet { defaults.set(islandFloats, forKey: "islandFloats") } }
+    /// Beat Glow over the lock screen too.
+    var glowOnLockScreen: Bool { didSet { defaults.set(glowOnLockScreen, forKey: "glowOnLockScreen") } }
     var glowPlacement: GlowPlacement { didSet { defaults.set(glowPlacement.rawValue, forKey: "glowPlacement") } }
     /// How much the moving lyric styles move: 0 still, 1 normal, 2 lively.
     var lyricMovement: Double { didSet { defaults.set(lyricMovement, forKey: "lyricMovement") } }
+    /// How large the open island is drawn.
+    var islandScale: Double { didSet { defaults.set(islandScale, forKey: "islandScale") } }
+    /// A turning record above the lock screen player.
+    var lockScreenRecord: Bool { didSet { defaults.set(lockScreenRecord, forKey: "lockScreenRecord") } }
+    /// The clock over the album on the lock screen.
+    var lockClockFont: LockClockFont { didSet { defaults.set(lockClockFont.rawValue, forKey: "lockClockFont") } }
+    var lockClockGlass: Bool { didSet { defaults.set(lockClockGlass, forKey: "lockClockGlass") } }
+    /// Locking goes straight to the lyrics.
+    var lockScreenOpensLyrics: Bool { didSet { defaults.set(lockScreenOpensLyrics, forKey: "lockScreenOpensLyrics") } }
     var lockSounds: Bool { didSet { defaults.set(lockSounds, forKey: "lockSounds") } }
     var islandShowsHeart: Bool { didSet { defaults.set(islandShowsHeart, forKey: "islandShowsHeart") } }
     var islandLeftButton: IslandLeftButton { didSet { defaults.set(islandLeftButton.rawValue, forKey: "islandLeftButton") } }
@@ -195,8 +206,14 @@ final class SettingsStore {
             ?? RGB(r: 1, g: 0.8, b: 0.4)
         islandRecord = defaults.bool(forKey: "islandRecord")
         islandFloats = defaults.bool(forKey: "islandFloats")
+        glowOnLockScreen = defaults.object(forKey: "glowOnLockScreen") as? Bool ?? true
         glowPlacement = GlowPlacement(rawValue: defaults.string(forKey: "glowPlacement") ?? "") ?? .around
         lyricMovement = min(2, max(0, defaults.object(forKey: "lyricMovement") as? Double ?? 1))
+        islandScale = IslandModel.scale(defaults.object(forKey: "islandScale") as? Double ?? 1)
+        lockScreenRecord = defaults.object(forKey: "lockScreenRecord") as? Bool ?? true
+        lockClockFont = LockClockFont(rawValue: defaults.string(forKey: "lockClockFont") ?? "") ?? .light
+        lockClockGlass = defaults.object(forKey: "lockClockGlass") as? Bool ?? true
+        lockScreenOpensLyrics = defaults.bool(forKey: "lockScreenOpensLyrics")
         lockSounds = defaults.bool(forKey: "lockSounds")
         islandShowsHeart = defaults.object(forKey: "islandShowsHeart") as? Bool ?? true
         islandLeftButton = IslandLeftButton(rawValue: defaults.string(forKey: "islandLeftButton") ?? "") ?? .repeatMode

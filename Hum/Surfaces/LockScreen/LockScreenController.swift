@@ -9,9 +9,9 @@ import SwiftUI
 /// calls (looked up at runtime): a space at an absolute level above the lock screen, holding
 /// only Hum's windows. If any call is missing the feature quietly stays off.
 ///
-/// The player alone sits clear of the user picture and password field. Clicking the cover turns
-/// the whole screen into the album, over the sign-in fields; a click on the background or the
-/// Sign In button brings them back. Hum never takes the keyboard, so the password and Touch ID
+/// The player alone sits clear of the user picture and password field. Clicking the cover or the
+/// record turns the whole screen into the album, over the sign-in fields; a click on the
+/// background brings them back. Hum never takes the keyboard, so the password and Touch ID
 /// work throughout, and everything goes away on unlock.
 @MainActor
 final class LockScreenController {
@@ -23,6 +23,8 @@ final class LockScreenController {
     private(set) var isLocked = false
     private lazy var skyLight = SkyLightSpaces()
     private let model = LockScreenModel()
+    private var openedLyrics = false
+    private var settling: Task<Void, Never>?
 
     init(environment: AppEnvironment) {
         self.environment = environment
@@ -45,12 +47,8 @@ final class LockScreenController {
             controller.update()
         }
         observeContinuously(self) { controller in
-            _ = controller.model.expanded
-            _ = controller.model.showsLyrics
-            _ = controller.environment.settings.lockScreenClock
+            _ = controller.model.fillsScreen
             if let window = controller.window { controller.place(window) }
-            // The album takes clicks (to go back); otherwise the lock screen gets them all.
-            controller.backdrop?.ignoresMouseEvents = !controller.model.fillsScreen
         }
     }
 
@@ -60,6 +58,7 @@ final class LockScreenController {
 
     private func locked() {
         isLocked = true
+        openedLyrics = false
         if environment.settings.lockSounds { Self.lockSound?.play() }
         update()
     }
@@ -67,8 +66,7 @@ final class LockScreenController {
     private func unlocked() {
         isLocked = false
         if environment.settings.lockSounds { Self.unlockSound?.play() }
-        model.expanded = false
-        model.showsLyrics = false
+        model.backToPlayer()
         update()
     }
 
@@ -76,10 +74,18 @@ final class LockScreenController {
         let settings = environment.settings
         let shouldShow = isLocked && settings.lockScreenPlayer && environment.nowPlaying.playbackState != nil
         guard shouldShow, Self.isSupported else {
-            window?.orderOut(nil)
-            backdrop?.orderOut(nil)
+            settling?.cancel()
+            window?.discard()
+            backdrop?.discard()
+            window = nil
+            backdrop = nil
             if model.fillsScreen { model.backToPlayer() }
             return
+        }
+        // Once per lock, as soon as the song's lyrics are there; not again after going back.
+        if settings.lockScreenOpensLyrics, !openedLyrics, !model.fillsScreen, !environment.lyrics.timedLines.isEmpty {
+            openedLyrics = true
+            model.go(to: .lyrics)
         }
         // Already up: the views follow the song by themselves.
         if let window, window.isVisible { return }
@@ -117,47 +123,54 @@ final class LockScreenController {
         window.animationBehavior = .none
     }
 
-    /// Grows upward from just above the user picture and password field, never over them.
+    /// The window is only as large as the player while the sign-in fields are in use, and the whole
+    /// screen once the album covers them. The scene is laid out on the screen, so nothing moves.
     private func place(_ window: NSWindow) {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        let frame = screen.frame
-        window.setFrame(Self.frame(on: frame, expanded: model.expanded, lyrics: model.showsLyrics,
-                                   clock: environment.settings.lockScreenClock != .none), display: true)
+        settling?.cancel()
+        if model.fillsScreen {
+            set(window, on: screen.frame, fills: true)
+        } else if window.frame.size == screen.frame.size, window.isVisible {
+            // On the way back, wait for the album to fade before letting go of the screen. Clicks
+            // pass through meanwhile, so signing in never waits.
+            window.ignoresMouseEvents = true
+            settling = Task { [weak self, weak window] in
+                try? await Task.sleep(for: .milliseconds(650))
+                guard let self, let window, !Task.isCancelled, !self.model.fillsScreen else { return }
+                self.set(window, on: screen.frame, fills: false)
+            }
+        } else {
+            set(window, on: screen.frame, fills: false)
+        }
     }
 
-    /// The player sits in the middle, always above the part of the screen kept for signing in.
-    /// The big cover and the lyrics have the whole screen.
-    static func frame(on screen: CGRect, expanded: Bool, lyrics: Bool, clock: Bool) -> CGRect {
-        let top = screen.maxY - 44
-        let wanted: CGSize
-        let bottom: CGFloat
-        if lyrics {
-            wanted = CGSize(width: min(screen.width * 0.78, 1200), height: screen.height * 0.72)
-            bottom = screen.minY + screen.height * 0.12
-        } else if expanded {
-            wanted = CGSize(width: MusicBar.width + 120, height: MusicBar.expandedHeight + 20)
-            bottom = screen.midY - wanted.height / 2
-        } else {
-            wanted = CGSize(width: MusicBar.width + 120, height: MusicBar.cardHeight + 80 + (clock ? 170 : 0))
-            bottom = max(screen.minY + screen.height * LockScreenBackdrop.clearBottom, screen.minY + screen.height * 0.38)
-        }
-        let low = expanded || lyrics ? screen.minY + 8 : screen.minY + screen.height * LockScreenBackdrop.clearBottom
-        let height = min(wanted.height, top - low)
-        let y = max(low, min(bottom, top - height))
-        return CGRect(x: (screen.midX - wanted.width / 2).rounded(), y: y.rounded(.up),
-                      width: wanted.width.rounded(), height: height.rounded(.down))
+    private func set(_ window: NSWindow, on screen: CGRect, fills: Bool) {
+        let part = Self.part(of: screen.size, fills: fills)
+        model.windowFrame = part
+        window.ignoresMouseEvents = false
+        window.setFrame(Self.frame(on: screen, fills: fills), display: true)
+    }
+
+    /// The part of the screen the window covers, from its top left corner.
+    static func part(of screen: CGSize, fills: Bool) -> CGRect {
+        fills ? CGRect(origin: .zero, size: screen) : LockScreenLayout(size: screen).playerBounds.integral
+    }
+
+    static func frame(on screen: CGRect, fills: Bool) -> CGRect {
+        let part = part(of: screen.size, fills: fills)
+        return CGRect(x: screen.minX + part.minX, y: screen.maxY - part.maxY, width: part.width, height: part.height)
     }
 
     private func makeWindow() -> NSWindow {
-        let size = CGSize(width: MusicBar.width + 120, height: MusicBar.cardHeight + 120)
-        let window = LockScreenPanel(contentRect: CGRect(origin: .zero, size: size),
+        let screen = (NSScreen.main ?? NSScreen.screens.first)?.frame ?? CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let window = LockScreenPanel(contentRect: Self.frame(on: screen, fills: false),
                                      styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         configure(window)
         window.level = .init(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
         window.becomesKeyOnlyIfNeeded = true
         window.appearance = NSAppearance(named: .aqua)
         // Takes the first click: nothing here is ever the active window.
-        let hosting = InteractiveHostingView(rootView: LockScreenPlayerView(environment: environment, model: model))
+        let hosting = InteractiveHostingView(rootView: LockScreenPlayerView(environment: environment, model: model, screen: screen.size))
         window.host(hosting)
         return window
     }
@@ -170,55 +183,20 @@ private final class LockScreenPanel: NSPanel {
     @objc(_hasActiveAppearance) func drawsAsActive() -> Bool { true }
 }
 
-/// Behind the player: the edge light, and the album filling the screen while its cover is shown
-/// large or the lyrics are open.
+/// Behind the player: the edge light, dark around the user picture and password field.
 struct LockScreenBackdrop: View {
     let environment: AppEnvironment
     let model: LockScreenModel
 
-    /// The share of the screen, from the bottom, the player and the light keep off.
-    static let clearBottom = 0.26
-
     var body: some View {
         let nowPlaying = environment.nowPlaying
-        let shown = model.fillsScreen
         ZStack {
-            if shown {
-                GeometryReader { proxy in
-                    ZStack {
-                        Color.black
-                        if let art = nowPlaying.artworkImage {
-                            // Soft behind the big cover; closer to the picture itself behind lyrics.
-                            let soft = BlurredArtwork.image(for: art) ?? art
-                            Image(nsImage: model.showsLyrics ? art : soft)
-                                .resizable().interpolation(.high).aspectRatio(contentMode: .fill)
-                                .frame(width: proxy.size.width, height: proxy.size.height).clipped()
-                                .overlay(Color.black.opacity(model.showsLyrics ? 0.42 : 0.08))
-                        }
-                        VStack {
-                            Spacer()
-                            Button { withAnimation(.snappy) { model.backToPlayer() } } label: {
-                                Label("Sign In", systemImage: "lock.fill")
-                                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
-                                    .padding(.horizontal, 14).padding(.vertical, 8)
-                                    .background(.black.opacity(0.4), in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .padding(.bottom, 26)
-                        }
-                    }
-                }
-                .contentShape(Rectangle())
-                .onTapGesture { withAnimation(.snappy) { model.backToPlayer() } }
-                .transition(.opacity)
-            }
-            if environment.settings.beatGlowEnabled, nowPlaying.isPlaying, let screen = NSScreen.main {
+            if environment.settings.beatGlowEnabled, environment.settings.glowOnLockScreen, nowPlaying.isPlaying, let screen = NSScreen.main {
                 BeatGlowView(environment: environment, display: DisplayEdgeGeometry.read(screen), whileLocked: true)
                     .allowsHitTesting(false)
                     .mask {
-                        // Dark around the user picture and password field.
                         GeometryReader { proxy in
-                            let height = shown ? 0 : proxy.size.height * Self.clearBottom, width = min(proxy.size.width * 0.5, 720)
+                            let height = model.fillsScreen ? 0 : proxy.size.height * LockScreenLayout.clearBottom, width = min(proxy.size.width * 0.5, 720)
                             VStack(spacing: 0) {
                                 Color.white
                                 HStack(spacing: 0) {
@@ -233,76 +211,7 @@ struct LockScreenBackdrop: View {
             }
         }
         .ignoresSafeArea()
-        .animation(.easeInOut(duration: 0.45), value: shown)
-        .animation(.easeInOut(duration: 0.45), value: model.showsLyrics)
-    }
-}
-
-@Observable
-@MainActor
-final class LockScreenModel {
-    /// The cover shown full size above the player.
-    var expanded = false
-    /// The lyrics filling the upper screen.
-    var showsLyrics = false
-
-    /// The album covers the whole screen, sign-in fields included.
-    var fillsScreen: Bool { expanded || showsLyrics }
-
-    func backToPlayer() {
-        expanded = false
-        showsLyrics = false
-    }
-}
-
-/// The line being sung, large, above the glass player; or the cover full size; or the lyrics.
-struct LockScreenPlayerView: View {
-    let environment: AppEnvironment
-    @Bindable var model: LockScreenModel
-
-    var body: some View {
-        let data = environment.cinematicData()
-        VStack(spacing: 14) {
-            if environment.settings.lockScreenClock != .none && !model.showsLyrics && !model.expanded {
-                ClockFaceView(face: environment.settings.lockScreenClock, size: 64)
-                    .frame(height: 150)
-            }
-            if model.showsLyrics {
-                LockScreenLyrics(environment: environment, data: data)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                    .onTapGesture { withAnimation(.snappy) { model.showsLyrics = false; model.expanded = true } }
-            } else if !model.expanded {
-            TimelineView(.periodic(from: .now, by: 0.25)) { context in
-                let time = data.lyricTime(context.date)
-                let line = data.lines.activeIndex(at: time).map { data.lines[$0].text } ?? ""
-                Text(line)
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.5), radius: 8, y: 2)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .bottom)
-                    .contentTransition(.opacity)
-                    .animation(.easeOut(duration: 0.3), value: line)
-            }
-            }
-            if model.showsLyrics {
-                // The small cover goes back to the big one.
-                Button { withAnimation(.snappy) { model.showsLyrics = false; model.expanded = true } } label: {
-                    ArtworkView(image: data.artwork, size: 46, cornerRadius: 9).shadow(color: .black.opacity(0.4), radius: 8, y: 3)
-                }
-                .buttonStyle(MusicBarButtonStyle())
-                .accessibilityLabel("Back to the cover")
-            } else {
-                MusicBar(data: data, animate: true, isArtworkExpanded: $model.expanded,
-                         onBigCover: data.lines.isEmpty ? nil : { withAnimation(.snappy) { model.showsLyrics = true; model.expanded = false } },
-                         actions: environment.musicBarActions())
-            }
-        }
-        .padding(.horizontal, 20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: model.expanded ? .center : .bottom)
-        .environment(\.colorScheme, .dark)
+        .animation(.easeInOut(duration: 0.45), value: model.fillsScreen)
     }
 }
 
@@ -357,42 +266,5 @@ private final class SkyLightSpaces {
         _ = addWindows(connection, space, number, 7)
         let spaces = copySpaces?(connection, 15, number)?.takeRetainedValue() as? [NSNumber] ?? []
         return spaces.contains { $0.int32Value == space }
-    }
-}
-
-/// The lyrics around the line being sung, the current one in the chosen style.
-private struct LockScreenLyrics: View {
-    let environment: AppEnvironment
-    let data: CinematicSceneData
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.2)) { context in
-            let time = data.lyricTime(context.date)
-            let index = data.lines.activeIndex(at: time) ?? 0
-            let style = environment.settings.lyricEffect
-            VStack(spacing: 18) {
-                if LiveLyricEffect.singleRow(style) != style, data.lines.indices.contains(index) {
-                    // Styles that compose the whole line get the room to themselves.
-                    LiveLyricEffect(kind: style, line: data.lines[index], palette: data.palette, fontSize: 54,
-                                    alignment: .center, isPlaying: data.isPlaying,
-                                    previous: index > 0 ? data.lines[index - 1] : nil, lyricTime: data.lyricTime)
-                } else {
-                ForEach(max(0, index - 2)..<min(data.lines.count, index + 4), id: \.self) { row in
-                    if row == index {
-                        LiveLyricEffect(kind: LiveLyricEffect.singleRow(environment.settings.lyricEffect),
-                                        line: data.lines[row], palette: data.palette, fontSize: 34, alignment: .center,
-                                        isPlaying: data.isPlaying, lyricTime: data.lyricTime)
-                    } else {
-                        Text(data.lines[row].text)
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white.opacity(row < index ? 0.3 : 0.5))
-                            .multilineTextAlignment(.center)
-                    }
-                }
-                }
-            }
-            .shadow(color: .black.opacity(0.5), radius: 10, y: 2)
-            .animation(.easeOut(duration: 0.35), value: index)
-        }
     }
 }

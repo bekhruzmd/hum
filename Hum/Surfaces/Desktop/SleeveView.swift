@@ -83,7 +83,7 @@ final class RecordRotation {
     }
 }
 
-private struct Vinyl: View {
+struct Vinyl: View {
     let artwork: NSImage?
     let diameter: CGFloat
 

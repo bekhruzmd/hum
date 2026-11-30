@@ -56,6 +56,7 @@ final class IslandController {
         observeContinuously(self) { controller in
             controller.model.motion = controller.environment.settings.islandMotion
             controller.model.size = controller.environment.settings.islandSize
+            controller.model.scale = IslandModel.scale(controller.environment.settings.islandScale)
             controller.applyFloatingSettings()
             if controller.appliedFloats != controller.environment.settings.islandFloats {
                 controller.appliedFloats = controller.environment.settings.islandFloats
@@ -118,7 +119,7 @@ final class IslandController {
         environment.islandOutline.update(shownCutout)
         model.isExpanded = false
         model.isHinting = false
-        panel?.setFrame(geometry.panelFrame(maxContent: IslandSize.large.wide), display: true)
+        panel?.setFrame(geometry.panelFrame(maxContent: IslandModel.scaled(IslandSize.large.wide, by: IslandModel.scales.upperBound)), display: true)
         panel?.ignoresMouseEvents = true
     }
 
@@ -152,7 +153,8 @@ final class IslandController {
             isHovering = false
             model.isExpanded = false
             model.isHinting = false
-            panel?.orderOut(nil)
+            panel?.discard()
+            panel = nil
             environment.islandOutline.setVisible(false)
             return
         }

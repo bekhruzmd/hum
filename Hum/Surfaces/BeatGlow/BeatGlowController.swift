@@ -12,6 +12,8 @@ final class BeatGlowController {
     private var windows: [NSWindow] = []
     private var screenObserver: NSObjectProtocol?
     private var isShown = false
+    /// Shows the light for a moment, so a style can be seen where it will be.
+    let flash = GlowFlash()
 
     /// Above apps, the Dock and the menu bar; below the island, idle scene and screensaver.
     static let level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 1)
@@ -32,7 +34,7 @@ final class BeatGlowController {
         }
         observeContinuously(self) { controller in
             let env = controller.environment
-            let shouldShow = env.settings.beatGlowEnabled && env.nowPlaying.isPlaying && env.renderGate.canAnimate
+            let shouldShow = (env.settings.beatGlowEnabled && env.nowPlaying.isPlaying || controller.flash.isOn) && env.renderGate.canAnimate
             controller.setShown(shouldShow)
         }
     }
@@ -48,7 +50,7 @@ final class BeatGlowController {
     }
 
     private func tearDown() {
-        windows.forEach { $0.orderOut(nil) }
+        windows.forEach { $0.discard() }
         windows.removeAll()
     }
 
@@ -59,7 +61,7 @@ final class BeatGlowController {
             context.duration = 0.6
             closing.forEach { $0.animator().alphaValue = 0 }
         }, completionHandler: {
-            closing.forEach { $0.orderOut(nil) }
+            closing.forEach { $0.discard() }
         })
     }
 
@@ -95,31 +97,87 @@ struct BeatGlowView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date()
+    @State private var motion = LineMotion()
+    @State private var loudness = LoudnessScale()
 
     var body: some View {
         let settings = environment.settings
         let nowPlaying = environment.nowPlaying
         let appearance = settings.glowAppearance
         let lines = environment.lyrics.timedLines
+        let flash = environment.beatGlow.flash
         let animate = nowPlaying.isPlaying && !reduceMotion
             && (whileLocked ? !environment.renderGate.areScreensAsleep : environment.renderGate.canAnimate)
+            || !whileLocked && flash.isOn && !reduceMotion
+        let steady = !settings.audioReactive && !appearance.followsLyrics
+        let placement = appearance.style.placesItself ? .around : settings.glowPlacement
         GeometryReader { proxy in
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animate)) { timeline in
-                let lyricTime = nowPlaying.playbackState.map { environment.lyricTime($0, at: timeline.date) } ?? 0
-                DisplayEdgeGlow(
+            let frame: @MainActor (Date) -> EdgeLightFrame = { date in
+                let lyricTime = nowPlaying.playbackState.map { environment.lyricTime($0, at: date) } ?? 0
+                let heard = animate && settings.audioReactive ? environment.audio.meter.read().music(at: date) : nil
+                let music = (animate ? environment.liveAudioPulse(at: date) : nil)
+                    ?? BeatPulse.value(lines: lines, time: lyricTime, isPlaying: nowPlaying.isPlaying && animate, followsLyrics: appearance.followsLyrics)
+                let shown = whileLocked ? 0 : flash.pulse(at: date)
+                let pulse = max(steady ? GlowAppearance.steadyPulse : music, shown)
+                let line = animate
+                    ? motion.advance(to: date, speed: appearance.speed, beat: steady ? shown : max(shown, heard?.beat ?? max(0, pulse - 0.2)),
+                                     energy: max(shown, steady ? 0.5 : heard.map { loudness.scaled($0.loudness, at: date) } ?? pulse), response: appearance.response)
+                    : LineLight(lead: 0.9, length: 0.36, width: 1)
+                return EdgeLightFrame(
                     contour: display.resolved(settings.displayEdgeProfiles[display.id] ?? .init(), in: proxy.size,
                                               cutoutOverride: environment.islandOutline.cutout),
-                    time: reduceMotion ? 0 : timeline.date.timeIntervalSince(start),
+                    time: reduceMotion ? 0 : date.timeIntervalSince(start),
                     intensity: settings.beatGlowIntensity,
                     color: appearance.color(for: nowPlaying.palette),
                     appearance: appearance,
-                    pulse: (animate ? environment.liveAudioPulse(at: timeline.date) : nil)
-                        ?? BeatPulse.value(lines: lines, time: lyricTime, isPlaying: animate,
-                                           followsLyrics: appearance.followsLyrics)
+                    pulse: pulse,
+                    line: line
                 )
             }
+            // Masked light (a placement, or the lock screen) stays in SwiftUI, which draws the mask.
+            if EdgeLight.isSupported, !whileLocked, placement == .around {
+                // Moving, it reads everything anew for each frame. Still, it follows what's read here.
+                let _ = animate ? nil : frame(Date())
+                EdgeLight(animates: animate, frame: frame)
+            } else {
+                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animate)) { timeline in
+                    let now = frame(timeline.date)
+                    DisplayEdgeGlow(contour: now.contour, time: now.time, intensity: now.intensity, color: now.color,
+                                    appearance: now.appearance, pulse: now.pulse, line: now.line)
+                }
+            }
         }
-        .glowPlacement(environment.settings.glowPlacement)
+        .glowPlacement(placement)
         .ignoresSafeArea()
+    }
+}
+
+/// Three beats of light on request.
+@Observable
+@MainActor
+final class GlowFlash {
+    static let length: TimeInterval = 2.4
+    private static let beats: [TimeInterval] = [0, 0.5, 1]
+
+    private(set) var isOn = false
+    @ObservationIgnored private var start: Date?
+    @ObservationIgnored private var ending: Task<Void, Never>?
+
+    func begin(at date: Date = Date()) {
+        start = date
+        isOn = true
+        ending?.cancel()
+        ending = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.length))
+            guard !Task.isCancelled else { return }
+            self?.isOn = false
+        }
+    }
+
+    func pulse(at date: Date) -> Double {
+        guard let start else { return 0 }
+        let age = date.timeIntervalSince(start)
+        guard age >= 0, age < Self.length else { return 0 }
+        return Self.beats.map { BeatPulse.envelope(age: age - $0) }.max() ?? 0
     }
 }

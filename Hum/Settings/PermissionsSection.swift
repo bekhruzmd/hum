@@ -15,32 +15,33 @@ struct PermissionsSection: View {
 
     var body: some View {
         Section {
-            ForEach([PlayerApp.spotify, .appleMusic], id: \.self) { player in
-                if NSWorkspace.shared.urlForApplication(withBundleIdentifier: player.bundleIdentifier) != nil {
-                    row("Control \(player.displayName)", "The song, its position and the buttons", players[player] ?? .unknown, pane: "Automation")
+            DisclosureGroup("Permissions") {
+                ForEach([PlayerApp.spotify, .appleMusic], id: \.self) { player in
+                    if NSWorkspace.shared.urlForApplication(withBundleIdentifier: player.bundleIdentifier) != nil {
+                        row("Control \(player.displayName)", "The song, its position and the buttons", players[player] ?? .unknown, pane: "Automation")
+                    }
+                }
+                row("System audio", "Beat Glow and live scenes; only loudness is measured", audio, pane: "AudioCapture")
+                row("Location", "Weather where you are, unless you typed a city", location, pane: "LocationServices") {
+                    environment.weather.start()
+                    environment.weather.refresh(force: true)
+                }
+                row("Calendar", "Today's events in the island", calendar, pane: "Calendars") { environment.calendar.start() }
+                row("Camera", "The mirror in the expanded island, only while it's on", camera, pane: "Camera") {
+                    AVCaptureDevice.requestAccess(for: .video) { _ in }
                 }
             }
-            row("System audio", "Beat Glow and live scenes; only loudness is measured", audio, pane: "AudioCapture")
-            row("Location", "Weather where you are, unless you typed a city", location, pane: "LocationServices") {
-                environment.weather.start()
-                environment.weather.refresh(force: true)
+            // On one row: on the section it would run once for each.
+            .task {
+                // Reflects changes made in System Settings while this page is open.
+                while !Task.isCancelled {
+                    await refresh()
+                    try? await Task.sleep(for: .seconds(2))
+                }
             }
-            row("Calendar", "Today's events in the island", calendar, pane: "Calendars") { environment.calendar.start() }
-            row("Camera", "The mirror in the expanded island, only while it's on", camera, pane: "Camera") {
-                AVCaptureDevice.requestAccess(for: .video) { _ in }
-            }
-        } header: {
-            Text("Permissions")
         } footer: {
-            Text("After an update macOS may ask again. If one is on but not working, switch it off and on in System Settings.")
+            Text("After an update macOS may ask again. On but not working? Switch it off and on.")
                 .font(.caption).foregroundStyle(.secondary)
-        }
-        .task {
-            // Reflects changes made in System Settings while this page is open.
-            while !Task.isCancelled {
-                await refresh()
-                try? await Task.sleep(for: .seconds(2))
-            }
         }
     }
 

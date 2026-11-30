@@ -82,8 +82,6 @@ struct MusicBar: View {
     let data: CinematicSceneData
     let animate: Bool
     @Binding var isArtworkExpanded: Bool
-    /// What clicking the big cover does; nil collapses it.
-    var onBigCover: (() -> Void)? = nil
     var actions: MusicBarActions? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -222,7 +220,7 @@ struct MusicBar: View {
     }
 
     private func artworkButton(size: CGFloat, expanded: Bool) -> some View {
-        Button { if expanded, let onBigCover { onBigCover() } else { toggleArtwork() } } label: {
+        Button { toggleArtwork() } label: {
             Group {
                 if let artwork = data.artwork {
                     Image(nsImage: artwork).resizable().aspectRatio(contentMode: .fill)
@@ -238,8 +236,8 @@ struct MusicBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(MusicBarButtonStyle())
-        .help(expanded ? (onBigCover == nil ? "Collapse artwork" : "Show lyrics") : "Expand artwork")
-        .accessibilityLabel(expanded ? (onBigCover == nil ? "Collapse artwork" : "Show lyrics") : "Expand artwork")
+        .help(expanded ? "Collapse artwork" : "Expand artwork")
+        .accessibilityLabel(expanded ? "Collapse artwork" : "Expand artwork")
     }
 
     private func control(_ symbol: String, label: String, size: CGFloat, action: (() -> Void)?) -> some View {
@@ -316,13 +314,14 @@ struct MusicBarButtonStyle: ButtonStyle {
     }
 }
 
-private struct MusicBarProgress: View {
+struct MusicBarProgress: View {
     let identity: String
     let duration: TimeInterval
     let isPlaying: Bool
     let animate: Bool
     let position: (Date) -> TimeInterval
     let onSeek: ((TimeInterval) -> Void)?
+    var textSize: CGFloat = 9
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dragFraction: Double?
     @State private var dragTrack: String?
@@ -334,7 +333,7 @@ private struct MusicBarProgress: View {
             let elapsed = min(total, max(0, position(timeline.date)))
             let fraction = dragFraction ?? (total > 0 ? elapsed / total : 0)
             HStack(spacing: 7) {
-                Text(Self.format(fraction * total)).frame(width: 29, alignment: .leading)
+                Text(Self.format(fraction * total)).frame(width: 29 * textSize / 9, alignment: .leading)
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
                         Capsule().fill(.quaternary)
@@ -359,10 +358,10 @@ private struct MusicBarProgress: View {
                     .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 1), value: isHovered)
                     .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 1), value: dragFraction != nil)
                 }
-                Text("−" + Self.format((1 - fraction) * total)).frame(width: 35, alignment: .trailing)
+                Text("−" + Self.format((1 - fraction) * total)).frame(width: 35 * textSize / 9, alignment: .trailing)
             }
-            .font(.system(size: 9, weight: .medium).monospacedDigit())
-            .foregroundStyle(.secondary)
+            .font(.system(size: textSize, weight: .medium).monospacedDigit())
+            .foregroundStyle(.primary.opacity(textSize > 9 ? 0.85 : 0.55))
             .frame(height: 18)
         }
         .onChange(of: identity) { _, _ in

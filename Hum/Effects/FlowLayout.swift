@@ -5,6 +5,10 @@ struct FlowLayout: Layout {
     var alignment: LyricAlignment = .leading
     var spacing: CGFloat = 6
     var lineSpacing: CGFloat = 4
+    /// Gathers the words into a block instead of filling each row.
+    var compact = false
+    /// Words that belong with the one after them, kept on its row where possible (compact only).
+    var leads: Set<Int> = []
 
     struct Cache {
         var sizes: [CGSize] = []
@@ -37,7 +41,7 @@ struct FlowLayout: Layout {
                 }
             }()
             for index in row.indices {
-                let size = cache.sizes[index]
+                let size = CGSize(width: min(cache.sizes[index].width, bounds.width), height: cache.sizes[index].height)
                 subviews[index].place(
                     at: CGPoint(x: x, y: y + (row.height - size.height) / 2),
                     proposal: ProposedViewSize(size)
@@ -54,7 +58,19 @@ struct FlowLayout: Layout {
         var height: CGFloat = 0
     }
 
-    private func rows(maxWidth: CGFloat, sizes: [CGSize]) -> [Row] {
+    private func rows(maxWidth available: CGFloat, sizes: [CGSize]) -> [Row] {
+        // A word wider than the room gets the room; its text shrinks to fit.
+        let sizes = sizes.map { CGSize(width: min($0.width, available), height: $0.height) }
+        let area = sizes.reduce(0) { $0 + ($1.width + spacing) * ($1.height + lineSpacing) }
+        let widest = sizes.map(\.width).max() ?? 0
+        let maxWidth = compact && available.isFinite ? min(available, max(widest, (area * 3.4).squareRoot())) : available
+        if compact, available.isFinite {
+            return Self.balancedBreaks(sizes.map(\.width), spacing: spacing, target: maxWidth, limit: available, leads: leads).map { range in
+                let row = sizes[range]
+                return Row(indices: Array(range), width: row.reduce(0) { $0 + $1.width } + spacing * CGFloat(row.count - 1),
+                           height: row.map(\.height).max() ?? 0)
+            }
+        }
         var rows: [Row] = []
         var current = Row()
         for (index, size) in sizes.enumerated() {
@@ -68,6 +84,36 @@ struct FlowLayout: Layout {
             current.indices.append(index)
         }
         if !current.indices.isEmpty { rows.append(current) }
+        return rows
+    }
+}
+
+extension FlowLayout {
+    /// Breaks words into rows of about the same width, none wider than `limit`.
+    static func balancedBreaks(_ widths: [CGFloat], spacing: CGFloat, target: CGFloat, limit: CGFloat, leads: Set<Int>) -> [Range<Int>] {
+        guard !widths.isEmpty else { return [] }
+        // best[i]: the least uneven way to lay out the words from i on, and where its first row ends.
+        var best = [(cost: Double, end: Int)](repeating: (.infinity, widths.count), count: widths.count + 1)
+        best[widths.count] = (0, widths.count)
+        for start in stride(from: widths.count - 1, through: 0, by: -1) {
+            var width: CGFloat = 0
+            for end in (start + 1)...widths.count {
+                width += widths[end - 1] + (end - 1 > start ? spacing : 0)
+                if width > limit + 0.5, end - start > 1 { break }
+                let short = Double((target - width) / max(1, target))
+                var cost = short * short
+                if end < widths.count, leads.contains(end - 1) { cost += 0.5 }
+                if end - start == 1, widths.count > 3, width < target * 0.4 { cost += 0.3 }
+                cost += best[end].cost
+                if cost < best[start].cost { best[start] = (cost, end) }
+            }
+        }
+        var rows: [Range<Int>] = [], start = 0
+        while start < widths.count {
+            let end = max(start + 1, best[start].end)
+            rows.append(start..<end)
+            start = end
+        }
         return rows
     }
 }

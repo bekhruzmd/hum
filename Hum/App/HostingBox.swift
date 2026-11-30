@@ -15,6 +15,13 @@ extension NSWindow {
         box.addSubview(hosting)
         contentView = box
     }
+
+    /// Hides the window for good and drops its content. A window that's only ordered out keeps
+    /// its SwiftUI animations running, at full cost, for as long as it exists.
+    func discard() {
+        orderOut(nil)
+        contentView = nil
+    }
 }
 
 /// Passes first clicks through to the content, which decides for itself.

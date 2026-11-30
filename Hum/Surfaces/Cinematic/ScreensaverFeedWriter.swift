@@ -168,6 +168,21 @@ enum ScreensaverInstaller {
             .appendingPathComponent("Hum.saver", isDirectory: true)
     }
 
+    /// Off the main thread; a failed copy leaves the old screensaver in place.
+    static func updateIfInstalled() {
+        guard let source = Bundle.main.url(forResource: "Hum", withExtension: "saver") else { return }
+        let destination = destination
+        Task.detached(priority: .utility) {
+            do {
+                if try updateInstalledCopy(from: source, at: destination) { log.notice("screensaver updated") }
+            } catch {
+                log.error("screensaver update failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    private nonisolated static let log = Logger(subsystem: "com.yourname.hum", category: "screensaver")
+
     static var isInstalled: Bool {
         FileManager.default.fileExists(atPath: destination.path)
     }
@@ -181,8 +196,26 @@ enum ScreensaverInstaller {
         try replaceBundle(from: source, at: destination)
     }
 
+    /// After Hum updates, brings an already installed screensaver along. Never installs one that
+    /// isn't there, never replaces something that isn't Hum's, and never goes back a version.
+    nonisolated static func updateInstalledCopy(from source: URL, at destination: URL) throws -> Bool {
+        guard let bundled = info(source), let installed = info(destination),
+              installed.id == bundled.id, installed.build < bundled.build else { return false }
+        try replaceBundle(from: source, at: destination)
+        return true
+    }
+
+    /// Read from disk each time: `Bundle` remembers the copy that was there before.
+    private nonisolated static func info(_ bundle: URL) -> (id: String, build: Int)? {
+        guard let data = try? Data(contentsOf: bundle.appendingPathComponent("Contents/Info.plist")),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let id = plist["CFBundleIdentifier"] as? String,
+              let build = (plist["CFBundleVersion"] as? String).flatMap(Int.init) else { return nil }
+        return (id, build)
+    }
+
     /// Stage a complete bundle before replacing the installed copy, and roll back on failure.
-    static func replaceBundle(from source: URL, at destination: URL) throws {
+    nonisolated static func replaceBundle(from source: URL, at destination: URL) throws {
         let fm = FileManager.default
         let parent = destination.deletingLastPathComponent()
         let staging = parent.appendingPathComponent(".Hum-stage-" + UUID().uuidString)

@@ -68,6 +68,13 @@ final class AudioMeter: @unchecked Sendable {
         var updated: TimeInterval = -.infinity
         /// True once any non-silent audio has arrived in this session.
         var heardSomething = false
+
+        /// The beat's flare alone and the loudness, weighted toward the bass. Nil when no sound arrives.
+        func music(at date: Date) -> (beat: Double, loudness: Double)? {
+            let now = date.timeIntervalSinceReferenceDate
+            guard now - updated < 0.6, level > 0.0015 else { return nil }
+            return (BeatPulse.envelope(age: now - lastBeat) * Double(0.55 + 0.45 * beatStrength), Double(level) * 0.6 + Double(bass) * 0.8)
+        }
     }
 
     private let lock = NSLock()

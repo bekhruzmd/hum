@@ -87,7 +87,7 @@ final class IdleScreenController {
         hideControlsTask?.cancel()
         monitors.forEach(NSEvent.removeMonitor)
         monitors.removeAll()
-        windows.forEach { $0.orderOut(nil) }
+        windows.forEach { $0.discard() }
         windows.removeAll()
     }
 

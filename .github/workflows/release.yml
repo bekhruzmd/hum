@@ -42,6 +42,11 @@ jobs:
         run: |
           codesign --verify --deep --strict build/DD/Build/Products/Release/Hum.app
           codesign -d --entitlements :- build/DD/Build/Products/Release/Hum.app/Contents/PlugIns/HumSafari.appex | grep -q app-sandbox
+          for bundle in Hum.app Hum.app/Contents/PlugIns/HumSafari.appex Hum.app/Contents/Resources/Hum.saver Hum.saver; do
+            if codesign -d --entitlements :- "build/DD/Build/Products/Release/$bundle" | grep -q get-task-allow; then
+              echo "$bundle still allows debuggers to attach"; exit 1
+            fi
+          done
 
       - name: Package Distribution Bundle
         run: |

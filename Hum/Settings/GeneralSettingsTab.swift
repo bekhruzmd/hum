@@ -9,7 +9,7 @@ struct GeneralSettingsTab: View {
     @State private var launchAtLoginError: String?
 
     var body: some View {
-        Form {
+        SettingsForm {
             // App Identity Hero Header
             Section {
                 HStack(spacing: 16) {
@@ -17,7 +17,7 @@ struct GeneralSettingsTab: View {
                         Image(nsImage: icon)
                             .resizable()
                             .aspectRatio(contentMode: .fit)
-                            .frame(width: 56, height: 56)
+                            .frame(width: 48, height: 48)
                             .shadow(color: .black.opacity(0.18), radius: 4, x: 0, y: 2)
                     }
                     VStack(alignment: .leading, spacing: 3) {
@@ -31,7 +31,7 @@ struct GeneralSettingsTab: View {
                                 .background(Capsule().fill(.quaternary))
                                 .foregroundStyle(.secondary)
                         }
-                        Text("Your music around the notch, on the desktop and over the lock screen.")
+                        Text("Your music, around your Mac.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -40,81 +40,69 @@ struct GeneralSettingsTab: View {
             }
 
             Section {
-                Picker("Music player", selection: $settings.preferredPlayer) {
-                    ForEach(PreferredPlayer.allCases) { player in
-                        Text(player.displayName).tag(player)
-                    }
+                ChoiceRow("Music player", selection: $settings.preferredPlayer, options: PreferredPlayer.allCases.map { ($0, $0.displayName) })
+                Toggle("Open at login", isOn: $launchAtLogin)
+                    .onChange(of: launchAtLogin) { _, enabled in updateLaunchAtLogin(enabled) }
+                if let launchAtLoginError {
+                    Text(launchAtLoginError).foregroundStyle(.red)
                 }
-            } header: {
-                Text("Playback Source")
             } footer: {
-                Text("Hum automatically connects to whichever player is actively playing music when set to Auto.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text("Auto follows whichever player is playing.")
             }
 
             Section {
-                Toggle(isOn: $settings.safariVideos) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Show Safari's videos in the island")
-                        Text("Play a video, on YouTube say: it shows in the island with play, pause and seek. Pause it and it steps away.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
+                Toggle("Safari videos in the island", isOn: $settings.safariVideos)
                 if settings.safariVideos {
                     HStack {
-                        Text("Turn on Hum in Safari → Settings → Extensions, and allow it on every website.")
-                            .font(.caption).foregroundStyle(.secondary)
+                        Text("Hum in Safari")
                         Spacer()
-                        Button("Open Safari Extensions") {
+                        Button("Turn On in Safari") {
                             SFSafariApplication.showPreferencesForExtension(withIdentifier: "com.yourname.hum.safari") { _ in }
                         }
                     }
+                    DisclosureGroup("How to set it up") {
+                        Text("1. Safari → Develop → Allow Unsigned Extensions. (Hum isn't signed by a registered developer yet, so Safari asks for this each time it opens.)\n2. Turn on Hum in Safari → Settings → Extensions.\n3. Allow it on every website.\n4. Play a video. Pause it and it steps away.")
+                            .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             } header: {
-                Text("Safari")
+                Text("Videos")
             } footer: {
-                Text("Safari only tells Hum which video is playing. Until Hum is signed by a registered developer, turn on Develop → Allow Unsigned Extensions in Safari first.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("Safari only tells Hum which video is playing.")
             }
+
+            ShortcutsSection(store: AppEnvironment.shared.hotkeyStore)
 
             PermissionsSection(environment: .shared)
 
             UpdatesSection(updater: AppEnvironment.shared.updater)
 
-            Section("Startup") {
-                Toggle("Launch Hum automatically at login", isOn: $launchAtLogin)
-                    .onChange(of: launchAtLogin) { _, enabled in updateLaunchAtLogin(enabled) }
-                if let launchAtLoginError {
-                    Text(launchAtLoginError)
-                        .font(.caption)
-                        .foregroundStyle(.red)
+            Section {
+                DisclosureGroup("What leaves your Mac") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(settings.netEaseLyrics
+     ? "To find lyrics, Hum sends the song title, artist and length to LRCLIB and to NetEase Cloud Music (servers in China). You can turn NetEase off in Lyrics."
+     : "To find lyrics, Hum sends the song title, artist and length to LRCLIB only.")
+                        Text("Weather sends your approximate location to MET Norway, and Apple looks up the place name. Covers come from the player's or page's own server. Update checks ask GitHub. Safari video titles are never looked up, logged or sent.")
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
+            } header: {
+                Text("Privacy")
+            } footer: {
+                Text(settings.netEaseLyrics ? "No accounts, no analytics. Lyrics are looked up at LRCLIB and NetEase (China)."
+                                            : "No accounts, no analytics. Lyrics are looked up at LRCLIB.")
             }
 
-            Section("Privacy & Data") {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "lock.shield")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        .frame(width: 24)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Private and local on your Mac")
-                            .font(.subheadline.weight(.medium))
-                        Text(settings.netEaseLyrics
-     ? "To find lyrics, Hum sends the song title, artist and length to LRCLIB and to NetEase Cloud Music (servers in China). You can turn NetEase off in Lyrics. No accounts, no analytics, no telemetry."
-     : "To find lyrics, Hum sends the song title, artist and length to LRCLIB only. No accounts, no analytics, no telemetry.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text("Weather sends your approximate location to MET Norway, and Apple looks up the place name. Covers come from the player's or page's own server. Update checks ask GitHub. Safari video titles are never looked up, logged or sent.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+            Section {
+                Button { NSApp.terminate(nil) } label: {
+                    Label("Quit Hum", systemImage: "power").foregroundStyle(.secondary).frame(maxWidth: .infinity)
                 }
-                .padding(.vertical, 2)
+                .buttonStyle(.plain)
             }
         }
-        .formStyle(.grouped)
         .onAppear { launchAtLogin = SMAppService.mainApp.status == .enabled }
     }
 
@@ -146,8 +134,6 @@ struct UpdatesSection: View {
 
     var body: some View {
         Section("Updates") {
-            LabeledContent("Version", value: Updater.currentVersion)
-            Toggle("Check for updates every day", isOn: $updater.checksDaily)
             HStack {
                 status
                 Spacer()
@@ -160,14 +146,19 @@ struct UpdatesSection: View {
                     Button("Check Now") { updater.check() }
                 }
             }
-            Button("What's New") { AppEnvironment.shared.windows.showWhatsNew() }
+            Toggle("Check every day", isOn: $updater.checksDaily)
+            Button { AppEnvironment.shared.windows.showWhatsNew() } label: {
+                HStack { Text("What's New"); Spacer(); Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.tertiary) }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
     }
 
     @ViewBuilder
     private var status: some View {
         switch updater.status {
-        case .idle: Text("Hum checks GitHub for new versions.").foregroundStyle(.secondary)
+        case .idle: Text("Version \(Updater.currentVersion)").foregroundStyle(.secondary)
         case .checking: Text("Checking…").foregroundStyle(.secondary)
         case .upToDate: Text("Hum is up to date.").foregroundStyle(.secondary)
         case let .available(version, _): Text("Hum \(version) is available.").fontWeight(.semibold)

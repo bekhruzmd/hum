@@ -206,3 +206,21 @@ half4 finish(float3 color, float2 uv) {
     color += float3(c3.rgb) * rays * 0.25 * (1.0 + bass);
     return hum::finish(color, uv * 0.8);
 }
+
+// Mist over a picture. wisps 0: how thick it is here (for a mask). 1: fine threads of light in it.
+[[ stitchable ]] half4 humMist(float2 position, half4 current, float2 size, float time, float wisps) {
+    float2 uv = position / max(size.y, 1.0);
+    float2 drift = float2(time * 0.022, time * -0.009);
+    float2 warp = float2(hum::fbm(uv * 1.6 + drift), hum::fbm(uv * 1.6 + drift.yx + 7.3));
+    float2 p = uv * 1.35 + warp * 0.9 + drift;
+    if (wisps < 0.5) {
+        float bank = smoothstep(0.32, 0.64, hum::fbm(p));
+        return half4(half(bank));
+    }
+    // Threads lie where a slow field crosses its middle; a second field breaks them up.
+    float field = hum::fbm(p * 1.5 + 3.1);
+    float strand = exp(-pow((field - 0.5) * 30.0, 2.0));
+    float broken = smoothstep(0.45, 0.72, hum::fbm(p * 2.3 - drift * 2.0 + 11.0));
+    float light = strand * broken * 0.75 + exp(-pow((field - 0.5) * 9.0, 2.0)) * broken * 0.22;
+    return half4(half3(half(light)), half(light));
+}

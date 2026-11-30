@@ -212,6 +212,13 @@ enum GlowColorMode: String, CaseIterable, Identifiable, Codable, Sendable {
 enum GlowStyle: String, CaseIterable, Identifiable, Codable, Sendable {
     /// A single thin stretch of light circling the edge, dark everywhere else.
     case line
+    /// Soft light along every edge.
+    case edges
+    /// Light out of the four corners.
+    case corners
+    /// Smooth light down both sides.
+    case sides
+    // Earlier styles, still drawn for anyone using one.
     case orbit
     case pulse
     case steady
@@ -221,6 +228,9 @@ enum GlowStyle: String, CaseIterable, Identifiable, Codable, Sendable {
     var displayName: String {
         switch self {
         case .line: return "Line"
+        case .edges: return "Edges"
+        case .corners: return "Corners"
+        case .sides: return "Sides"
         case .orbit: return "Orbit"
         case .pulse: return "Pulse"
         case .steady: return "Steady"
@@ -234,8 +244,16 @@ enum GlowStyle: String, CaseIterable, Identifiable, Codable, Sendable {
         case .pulse: return 1
         case .steady: return 2
         case .line: return 3
+        case .edges: return 4
+        case .corners: return 5
+        case .sides: return 6
         }
     }
+
+    static let current: [GlowStyle] = [.line, .edges, .corners, .sides]
+    var isEarlier: Bool { !Self.current.contains(self) }
+    /// Says itself where on the screen it is.
+    var placesItself: Bool { self == .edges || self == .corners || self == .sides }
 }
 
 /// How the edge glow looks, everywhere it's drawn (Beat Glow, idle scene, screensaver).
@@ -266,13 +284,17 @@ struct GlowAppearance: Codable, Equatable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         colorMode = try values.decodeIfPresent(GlowColorMode.self, forKey: .colorMode) ?? .album
         customColor = try values.decodeIfPresent(RGB.self, forKey: .customColor) ?? RGB(r: 0.45, g: 0.62, b: 1)
-        style = try values.decodeIfPresent(GlowStyle.self, forKey: .style) ?? .orbit
+        // A style from a newer Hum doesn't lose the rest of the settings.
+        style = (try? values.decodeIfPresent(GlowStyle.self, forKey: .style) ?? .orbit) ?? .line
         speed = try values.decodeIfPresent(Double.self, forKey: .speed) ?? 1
         thickness = try values.decodeIfPresent(Double.self, forKey: .thickness) ?? 1
         bloom = try values.decodeIfPresent(Double.self, forKey: .bloom) ?? 1
         response = try values.decodeIfPresent(Double.self, forKey: .response) ?? 1
         followsLyrics = try values.decodeIfPresent(Bool.self, forKey: .followsLyrics) ?? true
     }
+
+    /// The light's own energy when it doesn't follow the music.
+    static let steadyPulse = 0.45
 
     /// The solid color to use with `palette` (spectrum is computed in the shader).
     func color(for palette: AlbumPalette) -> RGB {

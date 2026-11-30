@@ -255,6 +255,7 @@ final class AppEnvironment {
         }
         levels.start()
         if !Self.isRunningTests {
+            ScreensaverInstaller.updateIfInstalled()
             diary.start()
             diaryTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.diary.update(playbackState: self?.nowPlaying.playbackState) }

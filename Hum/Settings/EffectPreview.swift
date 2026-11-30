@@ -28,12 +28,13 @@ struct EffectPreview: View {
         }
         .padding(16)
         // Fixed height: effects differ in size, and the preview must never resize its container.
-        .frame(maxWidth: .infinity, minHeight: 200, maxHeight: 200)
+        .frame(maxWidth: .infinity, minHeight: 150, maxHeight: 150)
         .clipped()
         .background {
             AlbumBackground(palette: palette, tinted: true)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
+        .environment(\.colorScheme, .dark)
         .accessibilityLabel("Preview of the \(kind.displayName) effect")
     }
 }

@@ -142,7 +142,7 @@ private struct DesktopLyricsView: View {
                                 lyricTime: { environment.lyricTime(state, at: $0) }
                             )
                             .id(index)
-                            .transition(.opacity.combined(with: .offset(y: fontSize * 0.4)))
+                            .transition(.lyricLine)
                             if index + 1 < lines.count {
                                 Text(lines[index + 1].displayText)
                                     .font(.system(size: fontSize * 0.55, weight: .semibold, design: .rounded))

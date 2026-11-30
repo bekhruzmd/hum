@@ -9,8 +9,8 @@ struct DiarySettingsPage: View {
     var body: some View {
         SettingsPageScaffold(page: .diary) {
             let recap = DiaryRecap(plays: plays, now: Date())
-            Section("This week") {
-                HStack(spacing: 24) {
+            Section {
+                HStack(spacing: 0) {
                     stat("\(recap.minutes)", "minutes")
                     stat("\(recap.playCount)", "plays")
                     stat("\(recap.topArtists.count)", "artists")
@@ -20,7 +20,7 @@ struct DiarySettingsPage: View {
                     Text("Play some music: songs you listen to for 30 seconds (or half their length) show up here.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-            }
+            } header: { Text("This week") } footer: { Text("The diary never leaves your Mac.") }
             if !recap.topSongs.isEmpty {
                 Section("Top songs this week") {
                     ForEach(Array(recap.topSongs.enumerated()), id: \.offset) { rank, song in
@@ -48,9 +48,6 @@ struct DiarySettingsPage: View {
                     }
                 }
             }
-            Section {
-                Text("The diary never leaves your Mac.").font(.caption).foregroundStyle(.secondary)
-            }
         }
         .onAppear(perform: load)
     }
@@ -67,6 +64,7 @@ struct DiarySettingsPage: View {
             Text(value).font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit()
             Text(label).font(.caption).foregroundStyle(.secondary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func row(_ rank: Int, _ title: String, _ subtitle: String?, _ trailing: String) -> some View {

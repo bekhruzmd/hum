@@ -85,6 +85,7 @@ enum LyricEffectKind: String, CaseIterable, Identifiable, Sendable {
     var framesPerSecond: Double {
         switch self {
         case .constellation, .typewriter, .glow: return 30
+        case .waveform, .wave, .tunnel, .globe, .spiral: return 40
         default: return 60
         }
     }
@@ -159,7 +160,7 @@ struct LiveLyricEffect: View {
     /// Effects too tall for one-row surfaces (island, compact bar) fall back to Karaoke Fill.
     static func singleRow(_ kind: LyricEffectKind) -> LyricEffectKind {
         switch kind {
-        case .bigWords, .constellation, .flyThrough, .tunnel, .spiral, .globe, .zoom, .collage: return .karaokeFill
+        case .bigWords, .constellation, .chrome, .flyThrough, .tunnel, .spiral, .globe, .zoom, .collage: return .karaokeFill
         default: return kind
         }
     }

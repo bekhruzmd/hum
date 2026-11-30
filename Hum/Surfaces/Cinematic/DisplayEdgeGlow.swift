@@ -8,8 +8,11 @@ struct DisplayEdgeGlow: View {
     var appearance: GlowAppearance = .default
     /// 0…1 beat energy (see `BeatPulse`).
     var pulse: Double = 0
+    /// The running line, when something moves it; otherwise it glides by `time`.
+    var line: LineLight? = nil
 
     var body: some View {
+        let line = line ?? .gliding(time: time, speed: appearance.speed, pulse: pulse * appearance.response)
         if intensity > 0 {
             Rectangle().fill(.white)
                 .colorEffect(ShaderLibrary.bundle(Bundle(for: EdgeGlowShaderBundle.self)).humEdgeGlow(
@@ -24,7 +27,8 @@ struct DisplayEdgeGlow: View {
                     .float4(appearance.style.shaderIndex, Float(appearance.speed), Float(appearance.thickness),
                             appearance.colorMode == .spectrum ? 1 : 0),
                     .float(Float(min(1, max(0, pulse * appearance.response)))),
-                    .float(Float(min(2.5, max(0, appearance.bloom))))
+                    .float(Float(min(2.5, max(0, appearance.bloom)))),
+                    .float3(Float(line.lead), Float(line.length), Float(line.width))
                 ))
                 .blendMode(.plusLighter)
                 .allowsHitTesting(false)

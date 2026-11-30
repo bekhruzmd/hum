@@ -5,85 +5,65 @@ struct ScreenSaverSettingsPage: View {
 
     private static let idleChoices = [0, 2, 5, 10, 15, 30]
 
-    /// A MacBook-shaped display for the still preview, so it doesn't depend on the real screen.
-    private static let previewDisplay = DisplayEdgeGeometry.make(
-        frame: CGRect(x: 0, y: 0, width: 1512, height: 982), safeTop: 32,
-        left: CGRect(x: 0, y: 950, width: 662, height: 32), right: CGRect(x: 850, y: 950, width: 662, height: 32),
-        isBuiltIn: true
-    )
-
     var body: some View {
         @Bindable var settings = environment.settings
         SettingsPageScaffold(page: .screenSaver) {
             Section {
-                FeatureToggleRow(title: "On the lock screen",
-                                 caption: "The player over your normal lock screen while music plays. Nothing to install.",
-                                 isOn: $settings.lockScreenPlayer)
+                Toggle("Player on the lock screen", isOn: $settings.lockScreenPlayer).fontWeight(.semibold)
                     .disabled(!LockScreenController.isSupported)
-                if settings.lockScreenPlayer {
-                    ClockFacePicker(title: "Clock above the player", selection: $settings.lockScreenClock)
-                }
-                HStack {
-                    Toggle("Sound when locking and unlocking", isOn: $settings.lockSounds)
-                    Button { LockScreenController.lockSound?.play() } label: { Image(systemName: "lock.fill") }.help("Hear the lock sound")
-                    Button { LockScreenController.unlockSound?.play() } label: { Image(systemName: "lock.open.fill") }.help("Hear the unlock sound")
-                }
                 if !LockScreenController.isSupported {
-                    Text("This version of macOS doesn't allow it.").font(.caption).foregroundStyle(.secondary)
+                    Text("This version of macOS doesn't allow it.").foregroundStyle(.secondary)
+                }
+            } footer: {
+                Text("While music plays. Click the cover to fill the screen with it, and again for the lyrics.")
+            }
+
+            if settings.lockScreenPlayer {
+                Section {
+                    Toggle("Record above the player", isOn: $settings.lockScreenRecord)
+                    Toggle("Open lyrics when locking", isOn: $settings.lockScreenOpensLyrics)
+                    MenuRow("Clock over the album", selection: $settings.lockClockFont, options: LockClockFont.allCases.map { ($0, $0.title) })
+                    Toggle("Glass clock", isOn: $settings.lockClockGlass)
+                } header: {
+                    Text("Player")
+                } footer: {
+                    Text("Lyrics cover the sign-in field; click the background or Sign In to bring it back.")
                 }
             }
 
             Section {
-                FeatureToggleRow(title: "Player on the idle scene", caption: "Also in the screensaver, while music plays",
-                                 isOn: $settings.idlePlayerBar)
-                PreviewWell(height: 250) {
-                    CinematicScene(data: environment.cinematicData(), animate: false,
-                                   displayOverride: Self.previewDisplay)
-                        .aspectRatio(1512 / 982, contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color(white: 0.06))
-                        .allowsHitTesting(false)
-                }
-                Text("The idle scene has working controls: Space plays or pauses, the arrows skip, Escape leaves. The macOS screensaver only shows what's playing.")
-                    .font(.caption).foregroundStyle(.secondary)
-                LabeledSlider(title: "Player height", value: $settings.playerBottomInset, range: 0.08...0.32, step: 0.01) {
-                    "\(Int(($0 * 100).rounded()))%"
-                }
-                Text("Raises the music bar to leave room below for the login field. Applies to the interactive scene and screensaver; adjust for your display.")
-                    .font(.caption).foregroundStyle(.secondary)
-                Toggle("Automatically hide player after 3 seconds", isOn: $settings.idleAutoHidePlayer)
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-
-            Section("Idle scene") {
-                Picker("Start", selection: $settings.idleMinutes) {
-                    ForEach(Self.idleChoices, id: \.self) { minutes in
-                        Text(minutes == 0 ? "Only when I ask" : "After \(minutes) minutes idle").tag(minutes)
-                    }
-                }
-                Picker("Style", selection: $settings.idleStyle) {
-                    ForEach(IdleStyle.allCases) { Text($0.displayName).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                Picker("Look", selection: $settings.cinematicLook) {
-                    ForEach(CinematicLook.allCases) { Text($0.displayName).tag($0) }
-                }
-                Picker("Lyrics", selection: $settings.cinematicEffect) {
-                    ForEach(LyricEffectKind.allCases) { Text($0.displayName).tag($0) }
-                }
-                HStack {
-                    Spacer()
-                    Button {
-                        environment.idleScreen.show()
-                    } label: {
-                        Label("Show Interactive Scene", systemImage: "play.rectangle")
-                    }
+                HStack(spacing: 8) {
+                    Toggle("Lock and unlock sounds", isOn: $settings.lockSounds)
+                    Button { LockScreenController.lockSound?.play() } label: { Image(systemName: "play.fill").font(.system(size: 9)) }
+                        .help("Hear the lock sound")
+                        .accessibilityLabel("Hear the lock sound")
                 }
             }
 
-            ScreensaverSection(settings: settings, writer: environment.screensaverFeed,
-                               preview: environment.windows.showCinematicPreview)
+            Section {
+                MenuRow("Start", selection: $settings.idleMinutes,
+                        options: Self.idleChoices.map { ($0, $0 == 0 ? "Only when I ask" : "After \($0) minutes") })
+                MenuRow("Look", selection: $settings.cinematicLook, options: CinematicLook.allCases.map { ($0, $0.displayName) })
+                MenuRow("Lyrics", selection: $settings.cinematicEffect, options: LyricEffectKind.allCases.map { ($0, $0.displayName) })
+                DisclosureGroup("More") {
+                    ChoiceRow("Style", selection: $settings.idleStyle, options: IdleStyle.allCases.map { ($0, $0.displayName) })
+                    Toggle("Player", isOn: $settings.idlePlayerBar)
+                    if settings.idlePlayerBar {
+                        LabeledSlider(title: "Player height", value: $settings.playerBottomInset, range: 0.08...0.32, step: 0.01) { "\(Int(($0 * 100).rounded()))%" }
+                        Toggle("Hide it after 3 seconds", isOn: $settings.idleAutoHidePlayer)
+                    }
+                }
+                Button { environment.idleScreen.show() } label: {
+                    Label("Show It Now", systemImage: "play.fill").frame(maxWidth: .infinity).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } header: {
+                Text("Idle scene")
+            } footer: {
+                Text("Space plays or pauses, the arrows skip, Escape leaves.")
+            }
+
+            ScreensaverSection(settings: settings, writer: environment.screensaverFeed)
         }
     }
 }
@@ -92,7 +72,6 @@ struct ScreenSaverSettingsPage: View {
 struct ScreensaverSection: View {
     @Bindable var settings: SettingsStore
     let writer: ScreensaverFeedWriter
-    let preview: () -> Void
     @State private var installed = ScreensaverInstaller.isInstalled
     @State private var justInstalled = false
     @State private var error: String?
@@ -100,14 +79,17 @@ struct ScreensaverSection: View {
     var body: some View {
         Section {
             HStack {
-                Text(installed ? "Hum screensaver is installed" : "Optional: Hum as your Mac's screensaver too")
+                Text(installed ? "Installed" : "Not installed")
                 Spacer()
-                Button(installed ? "Reinstall" : "Install Screen Saver") { install() }
+                Button(installed ? "Reinstall" : "Install") { install() }
             }
-            Toggle("Send the current song to the screensaver", isOn: $settings.screensaverFeed)
-            HStack {
-                Button("Preview live scene", action: preview)
-                Button("Screen Saver Settings…") { ScreensaverInstaller.openScreenSaverSettings() }
+            if installed {
+                Toggle("Show the current song", isOn: $settings.screensaverFeed)
+                HStack {
+                    Text("Choose it in System Settings")
+                    Spacer()
+                    Button("Open…") { ScreensaverInstaller.openScreenSaverSettings() }
+                }
             }
             if settings.screensaverFeed, let message = writer.deliveryError {
                 Text(message).font(.caption).foregroundStyle(.orange)
@@ -124,7 +106,7 @@ struct ScreensaverSection: View {
         } header: {
             Text("Screensaver")
         } footer: {
-            Text("After installing, pick Hum in \(ScreensaverInstaller.settingsLocation). Keep Hum running in the menu bar to receive live songs and lyrics. Your lock settings keep working. No additional file-access permission is needed.")
+            Text("Optional. After installing, pick Hum in \(ScreensaverInstaller.settingsLocation), and keep Hum running.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

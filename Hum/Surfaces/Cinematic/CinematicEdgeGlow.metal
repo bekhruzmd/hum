@@ -27,24 +27,36 @@ static float edgeTravel(float2 p, float2 size, float4 island, bool wraps) {
     if (wraps) {
         float2 low = island.xy, high = island.xy + island.zw;
         float2 q = clamp(p, low, high);
-        if (length(p - q) < toScreen) {
-            float s = q.x <= low.x ? low.x + q.y
-                : q.x >= high.x ? low.x + island.w + island.z + (high.y - q.y)
+        float toIsland = length(p - q);
+        if (toIsland < toScreen) {
+            // Down the wall, starting from the diagonal where it meets the screen's edge.
+            float down = clamp((q.y - toIsland) / max(high.y - toIsland, 0.001), 0.0, 1.0) * high.y;
+            float s = q.x <= low.x ? low.x + down
+                : q.x >= high.x ? low.x + island.w + island.z + (high.y - down)
                 : low.x + island.w + (q.x - low.x);
             return s / whole;
         }
     }
-    if (p.y <= toScreen) return (p.x + (wraps && p.x > island.x + island.z * 0.5 ? walls : 0.0)) / whole;
-    if (size.x - p.x <= toScreen) return (size.x + walls + p.y) / whole;
-    if (size.y - p.y <= toScreen) return (size.x + walls + size.y + (size.x - p.x)) / whole;
-    return (2.0 * size.x + walls + size.y + (size.y - p.y)) / whole;
+    // Each side runs from corner diagonal to corner diagonal, so neighbouring sides meet there.
+    float2 along = clamp((p - toScreen) / max(size - 2.0 * toScreen, float2(0.001)), 0.0, 1.0) * size;
+    if (p.y <= toScreen) {
+        if (!wraps) return along.x / whole;
+        // Two stretches, each ending on the diagonal where the island's wall takes over.
+        float left = island.x, right = island.x + island.z, d = toScreen;
+        return p.x < island.x + island.z * 0.5
+            ? clamp((p.x - d) / max(left - 2.0 * d, 0.001), 0.0, 1.0) * left / whole
+            : (right + walls + clamp((p.x - right - d) / max(size.x - right - 2.0 * d, 0.001), 0.0, 1.0) * (size.x - right)) / whole;
+    }
+    if (size.x - p.x <= toScreen) return (size.x + walls + along.y) / whole;
+    if (size.y - p.y <= toScreen) return (size.x + walls + size.y + (size.x - along.x)) / whole;
+    return (2.0 * size.x + walls + size.y + (size.y - along.y)) / whole;
 }
 
-// look: x = style (0 orbit, 1 pulse, 2 steady, 3 line), y = speed, z = thickness, w = spectrum (1) or solid (0).
+// look: x = style (0 orbit, 1 pulse, 2 steady, 3 line, 4 edges, 5 corners, 6 sides), y = speed, z = thickness, w = spectrum (1) or solid (0).
 // pulse: 0…1 beat energy (flares on sung words).
-[[ stitchable ]] half4 humEdgeGlow(float2 position, half4 color, float2 size, float4 camera,
-                                   float4 contour, float scale, float shoulder, float time, float intensity,
-                                   float4 glowColor, float4 look, float pulse, float bloomSpread) {
+static half4 edgeLight(float2 position, float2 size, float4 camera, float4 contour, float scale, float shoulder,
+                       float time, float intensity, float4 glowColor, float4 look, float pulse, float bloomSpread,
+                       float3 line) {
     if (intensity <= 0 || size.x <= 0 || size.y <= 0) return half4(0);
     float distance = edgeBox(position, float2(0), size, contour.x, contour.y);
     if (camera.z > 0 && camera.w > 0) {
@@ -68,19 +80,66 @@ static float edgeTravel(float2 p, float2 size, float4 island, bool wraps) {
     float inward = max(0.0, -distance) / unit;
     float boost = clamp(intensity, 0.0, 3.0);
 
+    if (look.x > 3.5) {
+        if (visible <= 0.0) return half4(0);
+        float energy = clamp(pulse, 0.0, 1.0);
+        float thick = clamp(look.z, 0.3, 3.0);
+        float core = 0.0, halo = 0.0;
+        if (look.x < 4.5) {
+            // Edges: a fine lit rim, with light reaching in further on each beat.
+            core = exp(-pow(inward / (3.2 * thick), 2.0));
+            // Each side's light adds to the others', so corners blend instead of meeting at a seam.
+            float reach = 30.0 * thick * (0.6 + 0.8 * energy);
+            float2 near = min(position, size - position) / unit;
+            float dark = (1.0 - exp(-max(near.x, 0.0) / reach)) * (1.0 - exp(-max(near.y, 0.0) / reach));
+            if (camera.z > 0 && camera.w > 0) {
+                float apart = length(position - clamp(position, camera.xy, camera.xy + camera.zw)) / unit;
+                dark *= 1.0 - exp(-apart / reach);
+            }
+            halo = 1.0 - dark;
+        } else if (look.x < 5.5) {
+            // Corners: light welling out of each corner, pooling a little along its two edges.
+            float2 d = min(position, size - position) / unit;
+            float reach = 210.0 * thick * (0.62 + 0.6 * energy);
+            float apart = length(d) / reach;
+            if (apart > 2.4) return half4(0);
+            halo = exp(-apart * apart * 1.6) * 0.95;
+            core = exp(-pow(inward / (3.2 * thick), 2.0)) * exp(-apart * apart) * 0.8;
+        } else {
+            // Sides: a smooth line down the left and the right, fading toward the top and bottom.
+            float across = min(position.x, size.x - position.x) / unit;
+            if (across > 340.0 * thick) return half4(0);
+            float down = clamp(position.y / size.y, 0.0, 1.0);
+            float fade = smoothstep(0.0, 0.3 - 0.1 * energy, down) * smoothstep(0.0, 0.3 - 0.1 * energy, 1.0 - down);
+            core = exp(-pow(across / (3.6 * thick), 2.0)) * fade;
+            halo = exp(-across / (34.0 * thick * (0.6 + 0.8 * energy))) * fade * (1.0 - smoothstep(280.0, 340.0, across / thick));
+        }
+        float strength = min(1.4, 0.3 + 0.6 * boost);
+        float lit = min(1.0, (core * (0.55 + 0.45 * energy) + halo * (0.22 + 0.5 * energy)) * strength) * visible;
+        if (lit <= 0.0005) return half4(0);
+        half3 base = look.w > 0.5
+            ? humHue(atan2(position.y - size.y * 0.5, position.x - size.x * 0.5) / (2.0 * M_PI_F) + 0.5 + time * 0.04)
+            : half3(glowColor.rgb);
+        base = mix(base, half3(1.0h), half(core * 0.25 * energy));
+        // A grain too fine to see, so the soft fall-off doesn't band on a dark screen.
+        float grain = fract(sin(dot(floor(position * 2.0), float2(12.9898, 78.233))) * 43758.5453) - 0.5;
+        half amount = half(clamp(lit + grain / 255.0, 0.0, 1.0));
+        return half4(base * amount, amount);
+    }
     if (look.x > 2.5) {
         // Line: one thin stretch of light running counter-clockwise; the rest of the edge is dark.
-        float width = 3.6 * clamp(look.z, 0.3, 3.0);
+        // line: where its front is, how much of the edge it covers, how thick it is (LineMotion).
+        float width = 3.6 * clamp(look.z, 0.3, 3.0) * line.z;
         if (visible <= 0.0 || inward > width * 2.5) return half4(0);
         bool wraps = camera.z > 0 && camera.w > 0 && contour.w < 0.5;
-        float lead = fract(-time * clamp(look.y, 0.1, 4.0) / 3.5);
-        float behind = fract(edgeTravel(position, size, camera, wraps) - lead);
-        float shape = smoothstep(0.0, 0.03, behind) * (1.0 - smoothstep(0.26, 0.40, behind));
+        float behind = fract(edgeTravel(position, size, camera, wraps) - line.x);
+        float extent = max(line.y, 0.01);
+        float shape = smoothstep(0.0, 0.03, behind) * (1.0 - smoothstep(extent * 0.72, extent, behind));
         float strip = exp(-pow(inward / (width * (0.55 + 0.45 * shape)), 2.0));
-        float strength = min(1.0, 0.45 + 0.4 * boost) * (0.88 + 0.12 * clamp(pulse, 0.0, 1.0));
+        float strength = min(1.0, 0.45 + 0.4 * boost);
         half3 base = look.w > 0.5 ? humHue(behind + time * 0.04) : half3(glowColor.rgb);
         // A little cooler in front, a little warmer behind.
-        base = clamp(base * mix(half3(0.94, 0.93, 1.12), half3(1.08, 0.96, 0.86), half(min(1.0, behind / 0.4))), 0.0h, 1.0h);
+        base = clamp(base * mix(half3(0.94, 0.93, 1.12), half3(1.08, 0.96, 0.86), half(min(1.0, behind / extent))), 0.0h, 1.0h);
         half lit = half(strip * shape * strength * visible);
         return half4(base * lit, lit);
     }
@@ -175,4 +234,43 @@ static float edgeTravel(float2 p, float2 size, float4 island, bool wraps) {
     float coreWhite = clamp(rim * (0.6 + (look.x < 0.5 ? headFactor : beat) * 0.7), 0.0, 1.0);
     half3 tint = mix(baseColor, half3(1.0, 1.0, 1.0), half(coreWhite));
     return half4(tint * alpha, alpha);
+}
+
+[[ stitchable ]] half4 humEdgeGlow(float2 position, half4 color, float2 size, float4 camera,
+                                   float4 contour, float scale, float shoulder, float time, float intensity,
+                                   float4 glowColor, float4 look, float pulse, float bloomSpread, float3 line) {
+    return edgeLight(position, size, camera, contour, scale, shoulder, time, intensity, glowColor, look, pulse, bloomSpread, line);
+}
+
+// The same light drawn straight with Metal (see EdgeLightView), for the one that's on all day.
+struct EdgeLightUniforms {
+    float4 camera;
+    float4 contour;
+    float4 color;
+    float4 look;
+    float4 line;
+    float2 size;
+    float scale, shoulder, time, intensity, pulse, bloom;
+};
+
+struct EdgeLightVertex {
+    float4 position [[position]];
+    float2 point;
+};
+
+// One rectangle (x, y, width, height in points) per instance, two triangles each.
+vertex EdgeLightVertex humEdgeLightVertex(uint corner [[vertex_id]], uint index [[instance_id]],
+                                          constant float4 *rects [[buffer(0)]],
+                                          constant EdgeLightUniforms &u [[buffer(1)]]) {
+    float2 unit = float2(corner == 1 || corner == 2 || corner == 4, corner == 2 || corner == 4 || corner == 5);
+    float2 point = rects[index].xy + unit * rects[index].zw;
+    EdgeLightVertex out;
+    out.position = float4(point.x / u.size.x * 2.0 - 1.0, 1.0 - point.y / u.size.y * 2.0, 0.0, 1.0);
+    out.point = point;
+    return out;
+}
+
+fragment float4 humEdgeLightFragment(EdgeLightVertex in [[stage_in]], constant EdgeLightUniforms &u [[buffer(1)]]) {
+    return float4(edgeLight(in.point, u.size, u.camera, u.contour, u.scale, u.shoulder, u.time,
+                              u.intensity, u.color, u.look, u.pulse, u.bloom, u.line.xyz));
 }

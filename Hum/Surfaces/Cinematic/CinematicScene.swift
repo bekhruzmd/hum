@@ -220,7 +220,7 @@ struct CinematicScene: View {
                                         previous: index > 0 ? data.lines[index - 1] : nil,
                                         lyricTime: data.lyricTime)
                             .id("\(trackIdentity)-\(index)")
-                            .transition(.opacity)
+                            .transition(.lyricLine)
                     } else {
                         Text("Lyrics begin shortly")
                             .font(.system(size: unit * 0.022, design: .serif))

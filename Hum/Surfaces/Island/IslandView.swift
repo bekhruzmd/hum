@@ -59,8 +59,19 @@ final class IslandModel {
     var wideWidget: IslandPage?
     var wideShowsTray = false
     /// The size of the open island's content, below the notch.
-    var content: CGSize { isWide ? size.wide : size.expanded }
-    var hitContent: CGSize { keepsWideHit ? size.wide : content }
+    var content: CGSize { Self.scaled(isWide ? size.wide : size.expanded, by: scale) }
+    var hitContent: CGSize { keepsWideHit ? Self.scaled(size.wide, by: scale) : content }
+    /// How large the open island is drawn; the strip beside the notch keeps its size.
+    var scale: CGFloat = 1
+
+    nonisolated static let scales = 0.85...1.4
+    nonisolated static func scale(_ value: Double) -> Double {
+        value.isFinite ? min(scales.upperBound, max(scales.lowerBound, value)) : 1
+    }
+    /// Never narrower than the dots and the expand button need beside the notch.
+    nonisolated static func scaled(_ size: CGSize, by scale: CGFloat) -> CGSize {
+        CGSize(width: max(min(size.width, 340), (size.width * scale).rounded()), height: (size.height * scale).rounded())
+    }
     /// Pointer is resting on the closed island (waiting for the hover delay, or click mode).
     var isHinting = false
     var size: IslandSize = .regular
@@ -227,7 +238,7 @@ struct IslandView: View {
                 // Solid beside the notch, then a smoothstep to nothing below the title row, so the
                 // song reads on dark and the controls sit on clear glass with no visible edge.
                 let start = min(0.5, notchH / height)
-                let span = min(1 - start, (model.size.artworkSize + 34) / height)
+                let span = min(1 - start, (model.size.artworkSize + 34) * model.scale / height)
                 let ease = (0...10).map { step -> Gradient.Stop in
                     let t = Double(step) / 10
                     return .init(color: .black.opacity(1 - t * t * (3 - 2 * t)), location: start + span * t)
@@ -477,6 +488,7 @@ private struct IslandOpenContent: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .modifier(IslandScaled(scale: model.scale))
             .clipped()
             .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.34, dampingFraction: 1), value: model.page)
         }
@@ -797,6 +809,23 @@ private struct IslandLevelBar: View {
         .accessibilityValue("\(Int((level * 100).rounded())) percent")
         .accessibilityAdjustableAction { direction in
             set?(min(1, max(0, level + (direction == .increment ? 0.06 : -0.06))))
+        }
+    }
+}
+
+/// Lays the content out at its usual size, then draws it larger or smaller to fill the space.
+struct IslandScaled: ViewModifier {
+    let scale: CGFloat
+
+    func body(content: Content) -> some View {
+        if scale == 1 {
+            content
+        } else {
+            GeometryReader { proxy in
+                content
+                    .frame(width: proxy.size.width / scale, height: proxy.size.height / scale)
+                    .scaleEffect(scale, anchor: .topLeading)
+            }
         }
     }
 }
