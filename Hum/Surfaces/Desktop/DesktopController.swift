@@ -63,7 +63,7 @@ final class DesktopController {
         window.animationBehavior = .none
 
         let model = DesktopWindowModel()
-        window.contentView = NSHostingView(rootView: DesktopView(environment: environment, model: model))
+        window.host(NSHostingView(rootView: DesktopView(environment: environment, model: model)))
         window.setFrame(screen.frame, display: false)
         window.orderFrontRegardless()
 

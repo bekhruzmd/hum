@@ -156,6 +156,8 @@ struct IslandCalendarPage: View {
 
 struct IslandTimerPage: View {
     let timer: IslandTimerStore
+    /// In the wide island's narrower column: no ring, shorter preset names.
+    var narrow = false
     private let presets: [TimeInterval] = [60, 5 * 60, 10 * 60, 25 * 60]
 
     var body: some View {
@@ -164,14 +166,14 @@ struct IslandTimerPage: View {
             HStack(spacing: 14) {
                 TimelineView(.periodic(from: .now, by: 0.5)) { context in
                     let remaining = timer.remaining(at: context.date)
-                    ZStack {
+                    if !narrow { ZStack {
                         Circle().stroke(.white.opacity(0.12), lineWidth: 4)
                         Circle()
                             .trim(from: 0, to: timer.isActive ? remaining / max(1, timer.duration) : 1)
                             .stroke(Color.orange, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                     }
-                    .frame(width: 44, height: 44)
+                    .frame(width: 44, height: 44) }
                     Text(IslandTimerStore.format(remaining))
                         .font(.system(size: 32, weight: .semibold, design: .rounded))
                         .monospacedDigit()
@@ -190,7 +192,7 @@ struct IslandTimerPage: View {
             if !timer.isActive {
                 HStack(spacing: 6) {
                     ForEach(presets, id: \.self) { preset in
-                        Button("\(Int(preset / 60)) min") { timer.setDuration(preset) }
+                        Button("\(Int(preset / 60))\(narrow ? "m" : " min")") { timer.setDuration(preset) }
                             .buttonStyle(.plain)
                             .font(.system(size: 11, weight: .semibold))
                             .padding(.horizontal, 9).padding(.vertical, 4)

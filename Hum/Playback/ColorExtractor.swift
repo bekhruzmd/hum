@@ -9,7 +9,7 @@ enum ColorExtractor {
 
     static func palette(from imageData: Data, count: Int = 3) -> AlbumPalette? {
         guard let pixels = samplePixels(from: imageData), !pixels.isEmpty else { return nil }
-        let colors = dominantColors(in: pixels, k: count)
+        let colors = withVividAccents(dominantColors(in: pixels, k: count), pixels: pixels)
         return colors.isEmpty ? nil : AlbumPalette(colors: colors)
     }
 
@@ -48,6 +48,20 @@ enum ColorExtractor {
             .sorted { counts[$0] > counts[$1] }
             .map { RGB(r: centers[$0].x, g: centers[$0].y, b: centers[$0].z) }
     }
+
+    /// A busy, many-hued cover averages out to greys. When that happens, its vivid pixels are
+    /// clustered on their own and take the smaller slots. Truly monochrome covers are unchanged.
+    static func withVividAccents(_ colors: [RGB], pixels: [SIMD3<Double>]) -> [RGB] {
+        guard colors.count > 1, !colors.contains(where: { chroma(SIMD3($0.r, $0.g, $0.b)) > 0.3 }) else { return colors }
+        let vivid = pixels.filter { chroma($0) > 0.35 }
+        guard vivid.count * 25 >= pixels.count else { return colors }
+        let accents = dominantColors(in: vivid, k: 4)
+            .sorted { chroma(SIMD3($0.r, $0.g, $0.b)) > chroma(SIMD3($1.r, $1.g, $1.b)) }
+            .prefix(colors.count - 1)
+        return Array(colors.prefix(colors.count - accents.count)) + accents
+    }
+
+    static func chroma(_ p: SIMD3<Double>) -> Double { max(p.x, p.y, p.z) - min(p.x, p.y, p.z) }
 
     private static func seeds(for pixels: [SIMD3<Double>], k: Int) -> [SIMD3<Double>] {
         let sorted = pixels.sorted { luminance($0) < luminance($1) }

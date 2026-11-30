@@ -8,11 +8,11 @@ struct BeatGlowSettingsPage: View {
         let appearance = $settings.glowAppearance
         SettingsPageScaffold(page: .beatGlow) {
             Section {
-                FeatureToggleRow(title: "Beat Glow", caption: "A line of light around your screen while music plays, flaring with each sung word",
+                FeatureToggleRow(title: "Beat Glow", caption: "A line of light around your screen that moves with the music",
                                  isOn: $settings.beatGlowEnabled)
                 PreviewWell(height: 210) {
                     GlowPreview(appearance: settings.glowAppearance, intensity: settings.beatGlowIntensity,
-                                palette: environment.nowPlaying.palette)
+                                palette: environment.nowPlaying.palette, placement: settings.glowPlacement)
                 }
             }
 
@@ -36,6 +36,9 @@ struct BeatGlowSettingsPage: View {
             }
 
             Section("Motion") {
+                Picker("Where", selection: $settings.glowPlacement) {
+                    ForEach(GlowPlacement.allCases) { Text($0.title).tag($0) }
+                }
                 Picker("Style", selection: appearance.style) {
                     ForEach(GlowStyle.allCases) { Text($0.displayName).tag($0) }
                 }
@@ -60,6 +63,7 @@ struct BeatGlowSettingsPage: View {
                 LabeledSlider(title: "Soft bloom", value: appearance.bloom, range: 0...2.5, step: 0.05) {
                     $0 == 0 ? "Off" : String(format: "%.2g×", $0)
                 }
+                .disabled(settings.glowAppearance.style == .line)
                 LabeledSlider(title: "Idle scene & screensaver", value: $settings.cinematicEdgeGlow, range: 0...3, step: 0.1) {
                     $0 == 0 ? "Off" : "\(Int(($0 * 100).rounded()))%"
                 }
@@ -79,6 +83,7 @@ struct GlowPreview: View {
     let appearance: GlowAppearance
     let intensity: Double
     let palette: AlbumPalette
+    var placement: GlowPlacement = .around
 
     @State private var start = Date()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -105,6 +110,7 @@ struct GlowPreview: View {
                         contour: Self.display.resolved(in: size), time: reduceMotion ? 0 : t, intensity: intensity,
                         color: appearance.color(for: palette), appearance: appearance, pulse: beat
                     )
+                    .glowPlacement(placement)
                 }
                 .frame(width: size.width, height: size.height)
                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -147,6 +153,8 @@ struct AudioListeningSection: View {
         switch environment.audio.status {
         case .listening:
             Label("Listening", systemImage: "waveform").foregroundStyle(.secondary)
+        case .starting:
+            Label("Starting… macOS may be asking for permission", systemImage: "waveform").foregroundStyle(.secondary)
         case .off:
             Label("Starts when music plays", systemImage: "waveform.slash").foregroundStyle(.secondary)
         case .cannotHear:

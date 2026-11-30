@@ -6,11 +6,15 @@ struct LyricsSettingsTab: View {
 
     var body: some View {
         Form {
-            GlassAppearanceSection(settings: settings, title: "Lyrics controls · Liquid Glass")
             Section {
-                LyricStyleGrid(selection: $settings.lyricEffect)
-                Toggle("Keep the screen awake while lyrics play", isOn: $settings.keepAwakeWithLyrics)
                 EffectPreview(kind: settings.lyricEffect, palette: palette, alignment: settings.lyricAlignment)
+                LyricStyleGrid(selection: $settings.lyricEffect)
+                if [LyricEffectKind.wave, .waveform, .collage, .flyThrough, .spiral].contains(settings.lyricEffect) {
+                    LabeledSlider(title: "Movement", value: $settings.lyricMovement, range: 0...2, step: 0.1) {
+                        $0 == 0 ? "Still" : "\(Int(($0 * 100).rounded()))%"
+                    }
+                }
+                Toggle("Keep the screen awake while lyrics play", isOn: $settings.keepAwakeWithLyrics)
             } header: {
                 Text("Lyric Animation Style")
             } footer: {
@@ -64,7 +68,7 @@ struct LyricsSettingsTab: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Fine-tune per-song timing")
                             .font(.subheadline.weight(.medium))
-                        Text("Use ⌘] to nudge lyrics 0.1s earlier or ⌘[ to nudge later while viewing lyrics. Hum automatically saves and remembers your timing adjustment per track.")
+                        Text("Nudge lyrics 0.1 s earlier or later on the Now Playing page or with the shortcuts in Keys. Hum remembers it for each song.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

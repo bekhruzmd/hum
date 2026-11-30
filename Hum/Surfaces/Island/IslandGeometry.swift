@@ -6,6 +6,9 @@ import CoreGraphics
 /// Elsewhere it is a pill centered just under the menu bar.
 struct IslandGeometry: Equatable {
     static let earWidth: CGFloat = 40
+    /// Ears while a message shows, and while a volume or brightness bar shows.
+    static let noticeEarWidth: CGFloat = 118
+    static let levelEarWidth: CGFloat = 56
     static let expandedSize = CGSize(width: 470, height: 184)
     static let pillSize = CGSize(width: 210, height: 30)
     static let pillGap: CGFloat = 6
@@ -64,8 +67,11 @@ struct IslandGeometry: Equatable {
         frame(for: expandedSize(content: content))
     }
 
+    /// The open island's top row (page dots, expand): beside the notch, or a row of its own.
+    var bandHeight: CGFloat { hasNotch ? notchHeight : 34 }
+
     func expandedSize(content: CGSize) -> CGSize {
-        CGSize(width: content.width, height: content.height + (hasNotch ? notchHeight : 0))
+        CGSize(width: content.width, height: content.height + bandHeight)
     }
 
     /// Room around the open island for its shadow.

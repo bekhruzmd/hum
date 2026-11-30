@@ -10,6 +10,8 @@ import Observation
 final class SystemAudioTap {
     enum Status: Equatable {
         case off
+        /// Waiting for macOS (the first time, for the permission answer).
+        case starting
         case listening
         /// Running, music is playing, but only silence arrives: permission is off.
         case cannotHear
@@ -27,25 +29,54 @@ final class SystemAudioTap {
         return false
     }
 
-    var isRunning: Bool { session != nil }
+    /// True from the moment listening is asked for, even while macOS is still setting it up.
+    var isRunning: Bool { session != nil || isStarting }
+
+    @ObservationIgnored private var isStarting = false
+    /// Changes on every start and stop, so a slow setup that's no longer wanted is thrown away.
+    @ObservationIgnored private var generation = 0
+    /// Every Core Audio call happens here, in order. They can block for as long as macOS takes
+    /// to answer (a permission question, a busy audio server), which must never stop the app.
+    private static let control = DispatchQueue(label: "hum.audio-tap.control", qos: .userInitiated)
 
     func start() {
-        guard session == nil else { return }
+        guard !isRunning else { return }
         guard #available(macOS 14.2, *) else { status = .unsupported; return }
         meter.reset()
-        do {
-            session = try TapSession(meter: meter)
-            status = .listening
-            scheduleSilenceCheck()
-        } catch {
-            status = .failed(error.localizedDescription)
+        isStarting = true
+        generation += 1
+        status = .starting
+        let wanted = generation, meter = meter
+        Self.control.async {
+            let result = Result { try TapSession(meter: meter) }
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, self.generation == wanted else {
+                        if case let .success(unwanted) = result { Self.control.async { unwanted.invalidate() } }
+                        return
+                    }
+                    self.isStarting = false
+                    switch result {
+                    case let .success(session):
+                        self.session = session
+                        self.status = .listening
+                        self.scheduleSilenceCheck()
+                    case let .failure(error):
+                        self.status = .failed(error.localizedDescription)
+                    }
+                }
+            }
         }
     }
 
     func stop() {
         silenceCheck?.cancel()
         silenceCheck = nil
-        if #available(macOS 14.2, *) { (session as? TapSession)?.invalidate() }
+        generation += 1
+        isStarting = false
+        if #available(macOS 14.2, *), let running = session as? TapSession {
+            Self.control.async { running.invalidate() }
+        }
         session = nil
         meter.reset()
         if status != .unsupported { status = .off }
@@ -60,9 +91,13 @@ final class SystemAudioTap {
     private func scheduleSilenceCheck() {
         silenceCheck?.cancel()
         silenceCheck = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(5))
-            guard let self, !Task.isCancelled, self.session != nil else { return }
-            if !self.meter.read().heardSomething { self.status = .cannotHear }
+            // Keeps checking, so a late first sound clears the warning.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                guard let self, !Task.isCancelled, self.session != nil else { return }
+                if self.meter.read().heardSomething { self.status = .listening; return }
+                self.status = .cannotHear
+            }
         }
     }
 
@@ -85,14 +120,14 @@ enum AudioTapError: LocalizedError {
 /// One running tap: a private global tap (everything this Mac plays except Hum), wrapped in a
 /// private aggregate device whose IO callback feeds the beat detector.
 @available(macOS 14.2, *)
-private final class TapSession {
+private final class TapSession: @unchecked Sendable {
     private var tapID = AudioObjectID(kAudioObjectUnknown)
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
     private var procID: AudioDeviceIOProcID?
     private let queue = DispatchQueue(label: "hum.audio-tap", qos: .userInteractive)
 
     init(meter: AudioMeter) throws {
-        let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
+        let description = CATapDescription(stereoGlobalTapButExcludeProcesses: Self.ownProcess().map { [$0] } ?? [])
         description.uuid = UUID()
         description.name = "Hum Beat Tap"
         description.isPrivate = true
@@ -161,10 +196,22 @@ private final class TapSession {
 
     deinit { invalidate() }
 
+    /// Hum's own sounds (needle drop, crackle) are left out, so they never read as beats.
+    private static func ownProcess() -> AudioObjectID? {
+        var pid = getpid(), id = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyTranslatePIDToProcessObject,
+                                                 mScope: kAudioObjectPropertyScopeGlobal,
+                                                 mElement: kAudioObjectPropertyElementMain)
+        let status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address,
+                                                UInt32(MemoryLayout<pid_t>.size), &pid, &size, &id)
+        return status == noErr && id != kAudioObjectUnknown ? id : nil
+    }
+
     private static func defaultOutputUID() throws -> String {
         var device = AudioObjectID(kAudioObjectUnknown)
         var size = UInt32(MemoryLayout<AudioObjectID>.size)
-        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultSystemOutputDevice,
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
                                                  mScope: kAudioObjectPropertyScopeGlobal,
                                                  mElement: kAudioObjectPropertyElementMain)
         try check("Finding the output device",

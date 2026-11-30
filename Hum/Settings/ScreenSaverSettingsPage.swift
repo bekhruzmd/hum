@@ -15,9 +15,26 @@ struct ScreenSaverSettingsPage: View {
     var body: some View {
         @Bindable var settings = environment.settings
         SettingsPageScaffold(page: .screenSaver) {
-            GlassAppearanceSection(settings: settings, title: "Music bar · Liquid Glass")
             Section {
-                FeatureToggleRow(title: "Record and Player", caption: "On the idle scene and screensaver, while music plays",
+                FeatureToggleRow(title: "On the lock screen",
+                                 caption: "The player over your normal lock screen while music plays. Nothing to install.",
+                                 isOn: $settings.lockScreenPlayer)
+                    .disabled(!LockScreenController.isSupported)
+                if settings.lockScreenPlayer {
+                    ClockFacePicker(title: "Clock above the player", selection: $settings.lockScreenClock)
+                }
+                HStack {
+                    Toggle("Sound when locking and unlocking", isOn: $settings.lockSounds)
+                    Button { LockScreenController.lockSound?.play() } label: { Image(systemName: "lock.fill") }.help("Hear the lock sound")
+                    Button { LockScreenController.unlockSound?.play() } label: { Image(systemName: "lock.open.fill") }.help("Hear the unlock sound")
+                }
+                if !LockScreenController.isSupported {
+                    Text("This version of macOS doesn't allow it.").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+
+            Section {
+                FeatureToggleRow(title: "Player on the idle scene", caption: "Also in the screensaver, while music plays",
                                  isOn: $settings.idlePlayerBar)
                 PreviewWell(height: 250) {
                     CinematicScene(data: environment.cinematicData(), animate: false,
@@ -28,7 +45,8 @@ struct ScreenSaverSettingsPage: View {
                         .background(Color(white: 0.06))
                         .allowsHitTesting(false)
                 }
-                Text("Use Show Interactive Scene for working playback controls. Space plays or pauses, arrow keys skip tracks, and Escape exits. The macOS screensaver shows playback status only; input wakes the screen.")
+                Text("The idle scene has working controls: Space plays or pauses, the arrows skip, Escape leaves. The macOS screensaver only shows what's playing.")
+                    .font(.caption).foregroundStyle(.secondary)
                 LabeledSlider(title: "Player height", value: $settings.playerBottomInset, range: 0.08...0.32, step: 0.01) {
                     "\(Int(($0 * 100).rounded()))%"
                 }
@@ -36,19 +54,6 @@ struct ScreenSaverSettingsPage: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle("Automatically hide player after 3 seconds", isOn: $settings.idleAutoHidePlayer)
                     .font(.caption).foregroundStyle(.secondary)
-            }
-
-            Section {
-                FeatureToggleRow(title: "On the lock screen",
-                                 caption: "Lock your Mac while music plays: the player and the line being sung wait over the lock screen",
-                                 isOn: $settings.lockScreenPlayer)
-                    .disabled(!LockScreenController.isSupported)
-                if settings.lockScreenPlayer {
-                    ClockFacePicker(title: "Clock above the player", selection: $settings.lockScreenClock)
-                }
-                if !LockScreenController.isSupported {
-                    Text("This version of macOS doesn't allow it.").font(.caption).foregroundStyle(.secondary)
-                }
             }
 
             Section("Idle scene") {
@@ -95,7 +100,7 @@ struct ScreensaverSection: View {
     var body: some View {
         Section {
             HStack {
-                Text(installed ? "Hum screensaver is installed" : "Show Hum as your Mac's screensaver")
+                Text(installed ? "Hum screensaver is installed" : "Optional: Hum as your Mac's screensaver too")
                 Spacer()
                 Button(installed ? "Reinstall" : "Install Screen Saver") { install() }
             }

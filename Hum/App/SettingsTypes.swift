@@ -118,30 +118,24 @@ enum IslandMotion: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Smooth and Snappy settle without overshoot. Bouncy follows the measured Needle
-    /// opening spring (response 0.4, damping 0.66).
+    /// Opening spring. Smooth and Snappy are critically damped (no overshoot); only Bouncy
+    /// overshoots, for people who want a physical feel.
     var open: Animation {
         switch self {
         case .smooth: return .spring(response: 0.38, dampingFraction: 1)
         case .snappy: return .spring(response: 0.28, dampingFraction: 1)
-        case .bouncy: return .spring(response: 0.4, dampingFraction: 0.66)
+        case .bouncy: return .spring(response: 0.42, dampingFraction: 0.78)
         }
     }
 
-    /// Closing springs settle quickly; Bouncy uses Needle's measured 0.3 / 0.95 spring.
+    /// Closing spring: always critically damped so it tucks cleanly into the notch.
     var close: Animation {
         switch self {
         case .smooth: return .spring(response: 0.32, dampingFraction: 1)
         case .snappy: return .spring(response: 0.24, dampingFraction: 1)
-        case .bouncy: return .spring(response: 0.3, dampingFraction: 0.95)
+        case .bouncy: return .spring(response: 0.34, dampingFraction: 1)
         }
     }
-
-    /// Needle's dedicated closed hover peek spring (growth on pointer dwell).
-    static let peek: Animation = .spring(response: 0.3, dampingFraction: 0.68)
-
-    /// Needle's signature page transition and dots morph spring.
-    static let pageEase: Animation = .spring(response: 0.45, dampingFraction: 0.86)
 }
 
 enum IslandSize: String, CaseIterable, Identifiable {
@@ -162,11 +156,14 @@ enum IslandSize: String, CaseIterable, Identifiable {
     /// Content size below the notch band (header row, progress, transport, padding).
     var expanded: CGSize {
         switch self {
-        case .compact: return CGSize(width: 400, height: 134)
-        case .regular: return CGSize(width: 450, height: 148)
-        case .large: return CGSize(width: 520, height: 166)
+        case .compact: return CGSize(width: 340, height: 134)
+        case .regular: return CGSize(width: 376, height: 148)
+        case .large: return CGSize(width: 440, height: 166)
         }
     }
+
+    /// The island grown sideways by its expand button: the player and a widget side by side.
+    var wide: CGSize { CGSize(width: self == .large ? 740 : 680, height: expanded.height) }
 
     var artworkSize: CGFloat {
         switch self {
@@ -213,6 +210,8 @@ enum GlowColorMode: String, CaseIterable, Identifiable, Codable, Sendable {
 }
 
 enum GlowStyle: String, CaseIterable, Identifiable, Codable, Sendable {
+    /// A single thin stretch of light circling the edge, dark everywhere else.
+    case line
     case orbit
     case pulse
     case steady
@@ -221,6 +220,7 @@ enum GlowStyle: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var displayName: String {
         switch self {
+        case .line: return "Line"
         case .orbit: return "Orbit"
         case .pulse: return "Pulse"
         case .steady: return "Steady"
@@ -233,6 +233,7 @@ enum GlowStyle: String, CaseIterable, Identifiable, Codable, Sendable {
         case .orbit: return 0
         case .pulse: return 1
         case .steady: return 2
+        case .line: return 3
         }
     }
 }
@@ -241,7 +242,7 @@ enum GlowStyle: String, CaseIterable, Identifiable, Codable, Sendable {
 struct GlowAppearance: Codable, Equatable, Sendable {
     var colorMode: GlowColorMode = .album
     var customColor = RGB(r: 0.45, g: 0.62, b: 1.0)
-    var style: GlowStyle = .orbit
+    var style: GlowStyle = .line
     /// Orbit and spectrum speed multiplier, 0.25…3.
     var speed: Double = 1
     /// Width multiplier for the light's falloff, 0.5…2.5.

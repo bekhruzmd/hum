@@ -18,8 +18,8 @@ final class IslandOutlineStore {
     }
 
     /// Matches `IslandShape`'s closed bottom corners and concave shoulder.
-    static let closedBottomRadius: CGFloat = 12
-    static let closedShoulder: CGFloat = 8
+    static let closedBottomRadius: CGFloat = 11
+    static let closedShoulder: CGFloat = 7
 
     func update(_ cutout: EdgeCutout?) {
         latestOutline = cutout

@@ -31,7 +31,7 @@ struct GeneralSettingsTab: View {
                                 .background(Capsule().fill(.quaternary))
                                 .foregroundStyle(.secondary)
                         }
-                        Text("Live synced lyrics, ambient album glow, and screensaver.")
+                        Text("Your music around the notch, on the desktop and over the lock screen.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -52,8 +52,6 @@ struct GeneralSettingsTab: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-
-            GlassAppearanceSection(settings: settings)
 
             Section {
                 Toggle(isOn: $settings.safariVideos) {
@@ -80,6 +78,8 @@ struct GeneralSettingsTab: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
+            PermissionsSection(environment: .shared)
+
             UpdatesSection(updater: AppEnvironment.shared.updater)
 
             Section("Startup") {
@@ -104,6 +104,9 @@ struct GeneralSettingsTab: View {
                         Text(settings.netEaseLyrics
      ? "To find lyrics, Hum sends the song title, artist and length to LRCLIB and to NetEase Cloud Music (servers in China). You can turn NetEase off in Lyrics. No accounts, no analytics, no telemetry."
      : "To find lyrics, Hum sends the song title, artist and length to LRCLIB only. No accounts, no analytics, no telemetry.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text("Weather sends your approximate location to MET Norway, and Apple looks up the place name. Covers come from the player's or page's own server. Update checks ask GitHub. Safari video titles are never looked up, logged or sent.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

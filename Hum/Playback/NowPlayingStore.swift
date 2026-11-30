@@ -143,7 +143,13 @@ final class NowPlayingStore {
         guard let track else { return }
         let source = sources.first { $0.id == track.player }
         artworkTask = Task { [weak self, artworkLoader] in
-            let artwork = await artworkLoader.artwork(for: track, source: source)
+            var artwork = await artworkLoader.artwork(for: track, source: source)
+            // A cover that didn't load (a brief network drop) gets a few more tries.
+            for delay in [2, 6, 15] where artwork == nil && !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled else { return }
+                artwork = await artworkLoader.artwork(for: track, source: source)
+            }
             guard !Task.isCancelled, let self, self.currentTrack == track else { return }
             self.artworkData = artwork?.data
             self.artworkImage = artwork.flatMap { NSImage(data: $0.data) }

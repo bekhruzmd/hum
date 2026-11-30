@@ -1,3 +1,7 @@
+import CoreLocation
+import EventKit
+import SwiftData
+import SwiftUI
 import XCTest
 @testable import Hum
 
@@ -227,5 +231,196 @@ final class DiaryAndBatteryTests: XCTestCase {
         let levels = BluetoothBattery.parse(Data(json.utf8), name: "My AirPods Pro")
         XCTAssertEqual(levels?.summary, "L 80% · R 75% · Case 50%")
         XCTAssertNil(BluetoothBattery.parse(Data(json.utf8), name: "Other"))
+    }
+}
+
+final class AuditTests: XCTestCase {
+    func testOnlyOnePageOwnsTheIsland() {
+        let playing: [String: Any] = ["id": "a", "paused": false, "updated": 100.0]
+        XCTAssertTrue(BrowserVideoBridge.accepts(["id": "a", "paused": true], over: playing, now: 101))
+        XCTAssertFalse(BrowserVideoBridge.accepts(["id": "b", "paused": true], over: playing, now: 200))
+        XCTAssertFalse(BrowserVideoBridge.accepts(["id": "b", "gone": true], over: playing, now: 200))
+        XCTAssertFalse(BrowserVideoBridge.accepts(["id": "b", "paused": false], over: playing, now: 101))
+        XCTAssertTrue(BrowserVideoBridge.accepts(["id": "b", "paused": false], over: playing, now: 110))
+        XCTAssertFalse(BrowserVideoBridge.accepts(["paused": false], over: nil, now: 1))
+    }
+
+    @MainActor func testSafariVideosAreNeverLookedUp() {
+        let store = LyricsStore()
+        store.update(for: Track(title: "Private", artist: "site", album: "Private", duration: 60, artworkURL: nil, player: .safari))
+        XCTAssertEqual(store.state, .idle)
+    }
+
+    @MainActor func testDiaryKeepsCountingAfterLoggingAndSkipsSafari() throws {
+        let diary = DiaryStore()
+        diary.start(inMemory: true)
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        func play(_ title: String, _ player: PlayerApp, from: Int, to: Int) {
+            let track = Track(title: title, artist: "x", album: "y", duration: 240, artworkURL: nil, player: player)
+            for t in stride(from: from, through: to, by: 2) {
+                diary.update(playbackState: PlaybackState(track: track, position: 0, isPlaying: true, fetchedAt: start),
+                             now: start.addingTimeInterval(Double(t)))
+            }
+        }
+        play("Song", .appleMusic, from: 0, to: 200)
+        play("Video", .safari, from: 202, to: 300)
+        play("Next", .appleMusic, from: 302, to: 304)
+        let plays = try ModelContext(try XCTUnwrap(diary.container)).fetch(FetchDescriptor<Play>())
+        XCTAssertEqual(plays.map(\.title), ["Song"])
+        XCTAssertEqual(plays.first?.secondsListened ?? 0, 200, accuracy: 1)
+    }
+
+    func testUpdateDigest() {
+        let abc = "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        XCTAssertTrue(Updater.matches(Data("abc".utf8), digest: abc))
+        XCTAssertFalse(Updater.matches(Data("abd".utf8), digest: abc))
+    }
+}
+
+final class VividAccentTests: XCTestCase {
+    func testBusyCoverKeepsItsColors() {
+        // Mostly dark and grey, with small patches of several strong hues.
+        let hues: [SIMD3<Double>] = [.init(0.1, 0.35, 0.9), .init(0.95, 0.5, 0.1), .init(0.85, 0.15, 0.6), .init(0.2, 0.7, 0.2)]
+        var pixels: [SIMD3<Double>] = []
+        for i in 0..<250 {
+            pixels.append(hues[i % 4])
+            for grey in [0.05, 0.5, 0.05] { pixels.append(SIMD3<Double>(repeating: grey)) }
+        }
+        let result = ColorExtractor.withVividAccents([RGB(r: 0.05, g: 0.05, b: 0.05), RGB(r: 0.5, g: 0.5, b: 0.5), RGB(r: 0.4, g: 0.4, b: 0.42)], pixels: pixels)
+        XCTAssertEqual(result.count, 3)
+        XCTAssertGreaterThan(result.filter { ColorExtractor.chroma(SIMD3($0.r, $0.g, $0.b)) > 0.3 }.count, 1)
+    }
+
+    func testMonochromeCoverStaysMonochrome() {
+        let greys = [RGB(r: 0.1, g: 0.1, b: 0.1), RGB(r: 0.8, g: 0.8, b: 0.8)]
+        let pixels = (0..<500).map { SIMD3<Double>(repeating: Double($0 % 10) / 10) }
+        XCTAssertEqual(ColorExtractor.withVividAccents(greys, pixels: pixels), greys)
+    }
+}
+
+final class AudioTapResponsivenessTests: XCTestCase {
+    /// Starting and stopping must return at once, however long macOS takes to set listening up.
+    @MainActor func testNeverBlocksTheMainThread() throws {
+        try XCTSkipIf(ProcessInfo.processInfo.environment["CI"] != nil, "no audio hardware or permission on CI")
+        let tap = SystemAudioTap()
+        // Stopped in the same turn, so no listening is left running.
+        let began = Date()
+        for _ in 0..<3 { tap.start(); tap.stop() }
+        XCTAssertLessThan(Date().timeIntervalSince(began), 0.25)
+        XCTAssertFalse(tap.isRunning)
+        XCTAssertEqual(tap.status, SystemAudioTap.isSupported ? .off : .unsupported)
+    }
+}
+
+final class PermissionStateTests: XCTestCase {
+    func testMapping() {
+        XCTAssertEqual(PermissionState(location: .notDetermined), .notAsked)
+        XCTAssertEqual(PermissionState(location: .denied), .off)
+        XCTAssertEqual(PermissionState(location: .authorizedAlways), .on)
+        XCTAssertEqual(PermissionState(calendar: .writeOnly), .off, "Hum needs to read events")
+        XCTAssertEqual(PermissionState(calendar: .fullAccess), .on)
+        XCTAssertEqual(PermissionState.automation(of: "com.example.not-installed"), .unknown)
+    }
+}
+
+final class ComparisonBatchTests: XCTestCase {
+    @MainActor func testNewSettingsPersistAndStartQuiet() throws {
+        let name = "hum.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = SettingsStore(defaults: defaults)
+        // Nothing changes for people who don't touch the new options.
+        XCTAssertFalse(store.islandRecord || store.islandFloats || store.lockSounds)
+        XCTAssertEqual(store.glowPlacement, .around)
+        XCTAssertEqual(store.lyricMovement, 1)
+        store.glowPlacement = .corners
+        store.islandFloats = true
+        store.lyricMovement = 0.4
+        let again = SettingsStore(defaults: defaults)
+        XCTAssertEqual(again.glowPlacement, .corners)
+        XCTAssertTrue(again.islandFloats)
+        XCTAssertEqual(again.lyricMovement, 0.4)
+        defaults.set(99.0, forKey: "lyricMovement")
+        XCTAssertEqual(SettingsStore(defaults: defaults).lyricMovement, 2)
+    }
+
+    @MainActor func testRecordKeepsItsAngleWhilePaused() {
+        let rotation = RecordRotation(), t = Date()
+        _ = rotation.advance(to: t, playing: true)
+        let turned = rotation.advance(to: t.addingTimeInterval(0.5), playing: true)
+        XCTAssertEqual(turned, 100, accuracy: 0.01)
+        XCTAssertEqual(rotation.advance(to: t.addingTimeInterval(9), playing: false), turned, accuracy: 0.01)
+    }
+}
+
+final class FloatingIslandHeightTests: XCTestCase {
+    func testOpenHeightCountsItsTopRow() {
+        let geometry = IslandGeometry.make(screenFrame: CGRect(x: 0, y: 0, width: 1800, height: 1169), safeAreaTop: 0,
+                                           leftArea: nil, rightArea: nil, menuBarHeight: 38)
+        for size in IslandSize.allCases {
+            XCTAssertEqual(geometry.expandedSize(content: size.expanded).height, size.expanded.height + geometry.bandHeight)
+        }
+        XCTAssertGreaterThan(geometry.bandHeight, 0)
+    }
+}
+
+final class LockScreenSafetyTests: XCTestCase {
+    /// Nothing Hum draws may reach the user picture and password field, or run off the top.
+    @MainActor func testPlayerNeverCoversSigningIn() {
+        for size in [CGSize(width: 1280, height: 720), CGSize(width: 1512, height: 982), CGSize(width: 1800, height: 1169), CGSize(width: 2560, height: 1440)] {
+            let screen = CGRect(origin: CGPoint(x: 100, y: -50), size: size)
+            for (expanded, lyrics) in [(false, false), (true, false), (false, true)] {
+                for clock in [false, true] {
+                    let frame = LockScreenController.frame(on: screen, expanded: expanded, lyrics: lyrics, clock: clock)
+                    if !expanded && !lyrics {
+                        XCTAssertGreaterThanOrEqual(frame.minY, screen.minY + screen.height * LockScreenBackdrop.clearBottom)
+                    }
+                    XCTAssertGreaterThanOrEqual(frame.minY, screen.minY)
+                    XCTAssertLessThanOrEqual(frame.maxY, screen.maxY - 40)
+                    XCTAssertGreaterThanOrEqual(frame.minX, screen.minX)
+                }
+            }
+        }
+    }
+}
+
+final class LockScreenModelTests: XCTestCase {
+    @MainActor func testGoingBackShowsSignInAgain() {
+        let model = LockScreenModel()
+        XCTAssertFalse(model.fillsScreen)
+        model.expanded = true
+        XCTAssertTrue(model.fillsScreen)
+        model.expanded = false
+        model.showsLyrics = true
+        XCTAssertTrue(model.fillsScreen)
+        model.backToPlayer()
+        XCTAssertFalse(model.fillsScreen)
+    }
+}
+
+final class HostedWindowTests: XCTestCase {
+    /// Resizing a window while its SwiftUI content animates used to crash Hum on the lock screen.
+    @MainActor func testResizingWhileAnimatingIsSafe() {
+        let environment = AppEnvironment()
+        environment.nowPlaying.setPreviewState(PlaybackState(
+            track: Track(title: "Song", artist: "A", album: "x", duration: 200, artworkURL: nil, player: .spotify),
+            position: 4, isPlaying: true, fetchedAt: Date()))
+        let model = LockScreenModel()
+        let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let window = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0.02
+        window.host(InteractiveHostingView(rootView: LockScreenPlayerView(environment: environment, model: model)))
+        window.orderFrontRegardless()
+        for i in 1...45 {
+            withAnimation(.snappy) {
+                if i % 3 == 0 { model.showsLyrics.toggle(); model.expanded = false } else { model.expanded.toggle() }
+            }
+            let wanted = LockScreenController.frame(on: screen, expanded: model.expanded, lyrics: model.showsLyrics, clock: false)
+            window.setFrame(wanted, display: true)
+            RunLoop.main.run(until: Date().addingTimeInterval(i % 5 == 0 ? 0.3 : 0.04))
+            XCTAssertEqual(window.frame.size, wanted.size, "SwiftUI resized the window")
+        }
+        window.orderOut(nil)
     }
 }

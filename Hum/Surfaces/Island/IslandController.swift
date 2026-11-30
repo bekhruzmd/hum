@@ -33,10 +33,8 @@ final class IslandController {
     /// How far a two-finger scroll must travel to open/close or change page, in points.
     static let scrollThreshold: CGFloat = 26
     static let pageSwipeThreshold: CGFloat = 50
-    private var hintTask: Task<Void, Never>?
-    private var lastPeekHaptic = Date.distantPast
     /// Grace period before closing when the pointer leaves, so brief exits don't snap it shut.
-    static let closeDelay: Duration = .milliseconds(200)
+    static let closeDelay: Duration = .milliseconds(240)
 
     init(environment: AppEnvironment) {
         self.environment = environment
@@ -59,11 +57,15 @@ final class IslandController {
             controller.model.motion = controller.environment.settings.islandMotion
             controller.model.size = controller.environment.settings.islandSize
             controller.applyFloatingSettings()
+            if controller.appliedFloats != controller.environment.settings.islandFloats {
+                controller.appliedFloats = controller.environment.settings.islandFloats
+                controller.rebuild()
+            }
             if controller.appliedMainDisplay != controller.environment.settings.islandOnMainDisplay {
                 controller.appliedMainDisplay = controller.environment.settings.islandOnMainDisplay
                 controller.rebuild()
             }
-            if controller.model.geometry.map({ !$0.hasNotch && $0.classic != controller.environment.settings.islandClassicPill }) == true {
+            if controller.model.geometry.map({ !$0.hasNotch && $0.classic != (controller.environment.settings.islandClassicPill && controller.targetScreen()?.safeAreaInsets.top == 0) }) == true {
                 controller.rebuild()
             }
             if !controller.environment.islandPages().contains(controller.model.page) { controller.model.page = .player }
@@ -78,6 +80,7 @@ final class IslandController {
     /// Floating island only: height below the menu bar and whether windows can cover it.
     @ObservationIgnored private var appliedDrop: Double = 0
     @ObservationIgnored private var appliedMainDisplay = false
+    @ObservationIgnored private lazy var appliedFloats = environment.settings.islandFloats
 
     private func applyFloatingSettings() {
         let settings = environment.settings
@@ -98,14 +101,16 @@ final class IslandController {
     private func rebuild() {
         guard let screen = targetScreen() else { return }
         let menuBar = screen.frame.maxY - screen.visibleFrame.maxY
+        let floats = environment.settings.islandFloats
         var geometry = IslandGeometry.make(
             screenFrame: screen.frame,
-            safeAreaTop: screen.safeAreaInsets.top,
+            safeAreaTop: floats ? 0 : screen.safeAreaInsets.top,
             leftArea: screen.auxiliaryTopLeftArea,
             rightArea: screen.auxiliaryTopRightArea,
             menuBarHeight: menuBar > 0 ? menuBar : 24
         )
-        geometry.classic = environment.settings.islandClassicPill
+        // A pill inside the menu bar would sit behind a real notch.
+        geometry.classic = environment.settings.islandClassicPill && screen.safeAreaInsets.top == 0
         geometry.floatingDrop = CGFloat(environment.settings.islandFloatingDrop)
         model.geometry = geometry
         model.displayID = DisplayEdgeGeometry.read(screen).id
@@ -113,7 +118,7 @@ final class IslandController {
         environment.islandOutline.update(shownCutout)
         model.isExpanded = false
         model.isHinting = false
-        panel?.setFrame(geometry.panelFrame(maxContent: IslandSize.large.expanded), display: true)
+        panel?.setFrame(geometry.panelFrame(maxContent: IslandSize.large.wide), display: true)
         panel?.ignoresMouseEvents = true
     }
 
@@ -123,17 +128,17 @@ final class IslandController {
         let interactions = IslandInteractions(
             tap: { [weak self] in self?.expand(haptic: true) },
             pull: { [weak self] open in open ? self?.expand(haptic: true) : self?.collapse() },
-            selectPage: { [weak self] page in self?.select(page) }
+            selectPage: { [weak self] page in self?.select(page) },
+            toggleWide: { [weak self] in self?.toggleWide() }
         )
         let hosting = NSHostingView(rootView: IslandView(environment: environment, model: model, interactions: interactions))
-        hosting.sizingOptions = []
-        panel.contentView = hosting
+        panel.host(hosting)
         return panel
     }
 
     private func updateVisibility() {
         let settings = environment.settings
-        let notched = targetScreen().map { $0.safeAreaInsets.top > 0 } ?? false
+        let notched = !settings.islandFloats && (targetScreen().map { $0.safeAreaInsets.top > 0 } ?? false)
         let hasReason = environment.nowPlaying.playbackState != nil || model.notice != nil
             || environment.islandTimer.isActive || (settings.islandShowsWhenIdle && notched)
         let shouldShow = settings.islandEnabled && hasReason && environment.renderGate.canAnimate
@@ -195,8 +200,12 @@ final class IslandController {
 
     private func pointerMoved() {
         guard let geometry = model.geometry, let panel, panel.isVisible else { return }
-        let inside = geometry.hitRect(open: model.isExpanded, content: model.size.expanded)
-            .contains(NSEvent.mouseLocation)
+        if model.keepsWideHit, geometry.hitRect(open: true, content: model.content).contains(NSEvent.mouseLocation) {
+            model.keepsWideHit = false
+        }
+        var hit = geometry.hitRect(open: model.isExpanded, content: model.hitContent)
+        if showsLevel { hit = hit.insetBy(dx: -(IslandGeometry.levelEarWidth - IslandGeometry.earWidth), dy: 0) }
+        let inside = hit.contains(NSEvent.mouseLocation)
         if panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
         if inside != isHovering { setHovering(inside) }
         if inside { fileDragMaybeArrived() }
@@ -239,21 +248,15 @@ final class IslandController {
         isHovering = hovering
         openTask?.cancel()
         closeTask?.cancel()
-        hintTask?.cancel()
         if hovering {
             peekTask?.cancel()
             guard !model.isExpanded else { return }
-            // Needle's 50ms dwell before firing peek growth and haptic knock
-            hintTask = Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(50))
-                guard let self, !Task.isCancelled, self.isHovering, !self.model.isExpanded else { return }
-                self.model.isHinting = true
-                if self.environment.settings.islandHaptics && Date().timeIntervalSince(self.lastPeekHaptic) > 0.6 {
-                    self.lastPeekHaptic = Date()
-                    NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-                }
-            }
+            // Over a volume or brightness bar the pointer is there to drag it, not to open.
+            if showsLevel { noticeTask?.cancel(); return }
+            model.isHinting = true
             guard environment.settings.islandTrigger == .hover else { return }
+            // A short dwell keeps the island shut when the pointer only passes by on its way
+            // to the menu bar.
             let delay = environment.settings.islandHoverDelay
             openTask = Task { [weak self] in
                 if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
@@ -262,10 +265,15 @@ final class IslandController {
             }
         } else {
             model.isHinting = false
+            if showsLevel { hideNotice(after: 1) }
             guard model.isExpanded else { return }
             closeTask = Task { [weak self] in
                 try? await Task.sleep(for: Self.closeDelay)
-                guard let self, !Task.isCancelled, !self.isHovering, !self.isEditingText else { return }
+                // Typing holds the island open; it closes once another window takes the keyboard.
+                while let self, !Task.isCancelled, !self.isHovering, self.isEditingText {
+                    try? await Task.sleep(for: .milliseconds(300))
+                }
+                guard let self, !Task.isCancelled, !self.isHovering else { return }
                 self.collapse()
             }
         }
@@ -275,7 +283,6 @@ final class IslandController {
         guard model.geometry != nil, !model.isExpanded else { return }
         openTask?.cancel()
         closeTask?.cancel()
-        hintTask?.cancel()
         model.isHinting = false
         model.isExpanded = true
         if haptic && environment.settings.islandHaptics {
@@ -293,7 +300,16 @@ final class IslandController {
         pointerMoved()
     }
 
+    private func toggleWide() {
+        guard model.isExpanded else { return }
+        model.keepsWideHit = model.isWide
+        model.isWide.toggle()
+        model.wideShowsTray = false
+        pointerMoved()
+    }
+
     private func select(_ page: IslandPage) {
+        if model.isWide { model.wideShowsTray = page == .tray }
         guard page != model.page else { return }
         let pages = environment.islandPages()
         let from = pages.firstIndex(of: model.page) ?? 0
@@ -325,6 +341,14 @@ final class IslandController {
         if environment.settings.islandHaptics && !continuing {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }
+        if showsLevel && isHovering { return }
+        hideNotice(after: duration)
+    }
+
+    private var showsLevel: Bool { !model.isExpanded && model.notice?.level != nil }
+
+    private func hideNotice(after duration: TimeInterval) {
+        noticeTask?.cancel()
         noticeTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(duration))
             guard let self, !Task.isCancelled else { return }
@@ -381,7 +405,7 @@ final class IslandController {
             } else if vertical && model.isExpanded && scrollY < -Self.scrollThreshold {
                 scrollHandled = true
                 collapse()
-            } else if !vertical && model.isExpanded && environment.islandPages().count > 1
+            } else if !vertical && model.isExpanded && !model.isWide && environment.islandPages().count > 1
                         && abs(scrollX) > Self.pageSwipeThreshold {
                 scrollHandled = true
                 // Fingers moving left reveal the next page, like a carousel.

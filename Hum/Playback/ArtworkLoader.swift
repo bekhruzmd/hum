@@ -28,7 +28,9 @@ actor ArtworkLoader {
     func artwork(for track: Track, source: (any PlaybackSource)?) async -> Artwork? {
         let key = track.albumKey
         if let cached = memory[key] { return cached }
-        if let disk = loadFromDisk(key: key) {
+        // What you watch in Safari is not kept on disk.
+        let keepsOnDisk = track.player != .safari
+        if keepsOnDisk, let disk = loadFromDisk(key: key) {
             remember(disk, key: key)
             return disk
         }
@@ -36,7 +38,7 @@ actor ArtworkLoader {
         guard let data = await fetchData(for: track, source: source), !Task.isCancelled else { return nil }
         let artwork = Artwork(data: data, palette: ColorExtractor.palette(from: data) ?? .fallback)
         remember(artwork, key: key)
-        saveToDisk(artwork, key: key)
+        if keepsOnDisk { saveToDisk(artwork, key: key) }
         return artwork
     }
 
@@ -75,7 +77,8 @@ actor ArtworkLoader {
             let paletteData = try? Data(contentsOf: stem.appendingPathExtension("json")),
             let palette = try? JSONDecoder().decode(AlbumPalette.self, from: paletteData)
         else { return nil }
-        return Artwork(data: data, palette: palette)
+        // Recomputed (it's cheap), so covers cached by older versions get better colors too.
+        return Artwork(data: data, palette: ColorExtractor.palette(from: data) ?? palette)
     }
 
     private func saveToDisk(_ artwork: Artwork, key: String) {

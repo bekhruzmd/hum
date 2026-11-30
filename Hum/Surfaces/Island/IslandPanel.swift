@@ -28,6 +28,11 @@ final class IslandPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
+    /// The island never takes focus, and macOS flattens glass to an opaque frost in windows that
+    /// don't have it. This answers AppKit's (private) "draw as active?" question with yes, so the
+    /// glass stays clear; keyboard focus is untouched. If AppKit stops asking, it's simply unused.
+    @objc(_hasActiveAppearance) func drawsAsActive() -> Bool { true }
+
     func setShowsOverFullScreenApps(_ shows: Bool) {
         var behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         if shows { behavior.insert(.fullScreenAuxiliary) }

@@ -46,9 +46,8 @@ final class AppEnvironment {
     init() {}
 
     /// True when the process is hosting unit tests; surfaces and polling stay off.
-    static var isRunningTests: Bool {
-        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-    }
+    /// Asked on every animation frame, and reading the environment copies all of it, so once.
+    static let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     /// Latency compensation (lead offset): compensates for AppleScript polling and audio buffer latency
     /// so lyrics synchronise tightly with vocal onset.
@@ -200,6 +199,7 @@ final class AppEnvironment {
             env.nowPlaying.includesBrowserVideo = env.settings.safariVideos
         }
         renderGate.start()
+        observeContinuously(self) { env in LyricPulse.movement = env.settings.lyricMovement }
         LyricPulse.provider = { [weak self] date in
             MainActor.assumeIsolated { self?.liveAudioPulse(at: date) }
         }
@@ -237,6 +237,7 @@ final class AppEnvironment {
         lockScreen.start()
         updater.start()
         wallpaper.start()
+        try? FileManager.default.createDirectory(at: BrowserVideoBridge.folder, withIntermediateDirectories: true)
         levels.onChange = { [weak self] kind, level, muted in
             guard let self, self.settings.islandLevels else { return }
             let notice: IslandNotice
@@ -244,10 +245,11 @@ final class AppEnvironment {
             case .volume:
                 let symbol = muted || level == 0 ? "speaker.slash.fill" : level < 0.34 ? "speaker.wave.1.fill" : level < 0.67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
                 notice = IslandNotice(symbol: symbol, title: muted ? "Muted" : "\(Int((level * 100).rounded()))%", detail: nil,
-                                      level: muted ? 0 : level)
+                                      level: muted ? 0 : level, setLevel: { [levels = self.levels] in levels.setVolume($0) })
             case .brightness:
                 notice = IslandNotice(symbol: level < 0.5 ? "sun.min.fill" : "sun.max.fill",
-                                      title: "\(Int((level * 100).rounded()))%", detail: nil, tint: .systemYellow, level: level)
+                                      title: "\(Int((level * 100).rounded()))%", detail: nil, tint: .systemYellow, level: level,
+                                      setLevel: { [levels = self.levels] in levels.setBrightness($0) })
             }
             self.island.show(notice, duration: 1.6)
         }

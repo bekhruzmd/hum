@@ -220,14 +220,14 @@ struct CinematicScene: View {
                                         previous: index > 0 ? data.lines[index - 1] : nil,
                                         lyricTime: data.lyricTime)
                             .id("\(trackIdentity)-\(index)")
-                            .transition(lyricTransition)
+                            .transition(.opacity)
                     } else {
                         Text("Lyrics begin shortly")
                             .font(.system(size: unit * 0.022, design: .serif))
                             .foregroundStyle(.white.opacity(0.6))
                     }
                 }
-                .animation(.easeOut(duration: reduceMotion ? 0.15 : 0.32), value: index)
+                .animation(.easeOut(duration: reduceMotion ? 0.15 : 0.28), value: index)
                 .animation(.easeOut(duration: 0.28), value: trackIdentity)
             }
             .frame(width: size.width * 0.88)
@@ -250,41 +250,6 @@ struct CinematicScene: View {
         }
     }
 
-    /// Text enters from below as the preceding phrase recedes. Spatial effects already own
-    /// their choreography, so moving their entire scene would fight the word animation.
-    private var lyricTransition: AnyTransition {
-        guard !reduceMotion else { return .opacity }
-        switch data.effect {
-        case .karaokeFill, .glow, .typewriter, .wave, .chrome, .waveform:
-            return .asymmetric(
-                insertion: .modifier(active: CinematicLyricReveal(phase: 1),
-                                     identity: CinematicLyricReveal(phase: 0))
-                    .animation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.32)),
-                removal: .modifier(active: CinematicLyricReveal(phase: -1),
-                                   identity: CinematicLyricReveal(phase: 0))
-                    .animation(.easeOut(duration: 0.14))
-            )
-        default:
-            return .opacity
-        }
-    }
-
-}
-
-private struct CinematicLyricReveal: ViewModifier, Animatable {
-    var phase: Double
-
-    var animatableData: Double {
-        get { phase }
-        set { phase = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(1 - abs(phase))
-            .blur(radius: abs(phase) * 3)
-            .offset(y: phase * 10)
-    }
 }
 
 /// Vector light refractions: a bowed poster frame and soft crossing beams.

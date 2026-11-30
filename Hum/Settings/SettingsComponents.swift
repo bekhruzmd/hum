@@ -12,6 +12,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     case sound
     case beatGlow
     case keys
+    case headphones
     case diary
     case general
 
@@ -28,6 +29,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .sound: return "Sound"
         case .beatGlow: return "Beat Glow"
         case .keys: return "Keys"
+        case .headphones: return "Headphones"
         case .diary: return "Diary"
         case .general: return "General"
         }
@@ -44,6 +46,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .sound: return "slider.vertical.3"
         case .beatGlow: return "waveform"
         case .keys: return "keyboard"
+        case .headphones: return "headphones"
         case .diary: return "book.closed.fill"
         case .general: return "gearshape.fill"
         }
@@ -61,6 +64,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .sound: return [Color(red: 0.3, green: 0.62, blue: 1), Color(red: 0.14, green: 0.4, blue: 0.9)]
         case .beatGlow: return [Color(red: 0.95, green: 0.35, blue: 0.85), Color(red: 0.45, green: 0.3, blue: 1)]
         case .keys: return [Color(white: 0.55), Color(white: 0.35)]
+        case .headphones: return [Color(red: 0.25, green: 0.75, blue: 0.8), Color(red: 0.1, green: 0.5, blue: 0.6)]
         case .diary: return [Color(red: 0.95, green: 0.6, blue: 0.3), Color(red: 0.85, green: 0.35, blue: 0.25)]
         case .general: return [Color(white: 0.6), Color(white: 0.4)]
         }
@@ -78,12 +82,13 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .sound: return "needle crackle volume"
         case .beatGlow: return "edge light color spectrum pulse orbit display calibration"
         case .keys: return "shortcuts hotkeys"
+        case .headphones: return "airpods output speaker bluetooth battery audio device"
         case .diary: return "history recap week played top songs artists listening"
         case .general: return "login privacy about appearance liquid glass material"
         }
     }
 
-    static let features: [SettingsPage] = [.liquidGlass, .island, .screenSaver, .desktop, .lyrics, .sound, .beatGlow, .keys, .diary]
+    static let features: [SettingsPage] = [.liquidGlass, .island, .screenSaver, .desktop, .lyrics, .sound, .beatGlow, .headphones, .keys, .diary]
 }
 
 /// A rounded, colored square holding a white symbol, like System Settings.

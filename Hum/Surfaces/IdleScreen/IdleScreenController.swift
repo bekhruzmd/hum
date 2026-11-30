@@ -99,10 +99,10 @@ final class IdleScreenController {
         window.backgroundColor = .black
         window.acceptsMouseMovedEvents = true
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: IdleScreenRoot(
+        window.host(NSHostingView(rootView: IdleScreenRoot(
             environment: environment, controls: controls,
             onBackgroundTap: { [weak self] in self?.dismiss() }
-        ))
+        )))
         window.setFrame(screen.frame, display: false)
         window.alphaValue = 0
         window.orderFrontRegardless()

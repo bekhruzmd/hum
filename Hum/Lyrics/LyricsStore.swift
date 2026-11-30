@@ -55,6 +55,11 @@ final class LyricsStore {
             state = .idle
             return
         }
+        // Videos are browsing, not listening: their titles never go to a lyrics service.
+        guard newTrack.player != .safari else {
+            state = .idle
+            return
+        }
         state = .loading
         load(newTrack, retryOnFailure: true)
     }

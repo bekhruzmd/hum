@@ -2,6 +2,9 @@
 // Hum's play, pause and seek. Nothing else about the page leaves Safari.
 (() => {
   if (window.__humVideo) return;
+  // Private windows are never reported.
+  if (browser.extension?.inIncognitoContext) return;
+  const id = crypto.getRandomValues(new Uint32Array(2)).join("-");
   window.__humVideo = true;
 
   const pick = () => {
@@ -22,6 +25,7 @@
 
   let lastSent = 0;
   let wasPlaying = false;
+  let pausedAt = 0;
   const report = (force) => {
     const video = pick();
     if (!video) {
@@ -29,6 +33,10 @@
       return;
     }
     const now = Date.now();
+    if (!video.paused) pausedAt = 0;
+    else if (!pausedAt) pausedAt = wasPlaying ? now : 1;
+    // A paused video stays a few seconds (so Play can reach it), then falls silent.
+    if (video.paused && now - pausedAt > 8000) return;
     if (!force && now - lastSent < 1000) return;
     lastSent = now;
     wasPlaying = !video.paused;
@@ -47,7 +55,7 @@
 
   const send = (state) => {
     try {
-      browser.runtime.sendMessage({ type: "state", state }).then(reply => {
+      browser.runtime.sendMessage({ type: "state", state: { ...state, id } }).then(reply => {
         if (reply && reply.command) apply(reply.command);
       }).catch(() => {});
     } catch (e) {}

@@ -20,14 +20,15 @@ struct SettingsView: View {
         HStack(spacing: 0) {
             sidebar
                 .frame(width: Self.sidebarWidth)
-                .background(VisualEffectBackground(material: .sidebar))
+                .background(.black.opacity(0.18))
             Divider()
             page(selection)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .id(selection)
                 .transition(.opacity)
         }
-        .background(VisualEffectBackground(material: .windowBackground))
+        .background(SettingsBackdrop(palette: environment.nowPlaying.palette))
+        .environment(\.colorScheme, .dark)
         .ignoresSafeArea()
         // Fill whatever the window gives; the window owns the fixed size.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -188,7 +189,7 @@ struct SettingsView: View {
         case .beatGlow: return !s.beatGlowEnabled
         case .sound: return !s.needleDropSound && !s.crackleSound
         case .screenSaver: return s.idleMinutes == 0 && !s.screensaverFeed
-        case .nowPlaying, .lyrics, .keys, .general, .liquidGlass, .diary: return false
+        case .nowPlaying, .lyrics, .keys, .general, .liquidGlass, .diary, .headphones: return false
         }
     }
 
@@ -198,7 +199,10 @@ struct SettingsView: View {
     private func page(_ page: SettingsPage) -> some View {
         switch page {
         case .liquidGlass: LiquidGlassSettingsPage(settings: environment.settings)
-        case .nowPlaying: NowPlayingSettingsPage(environment: environment)
+        case .nowPlaying: VStack(spacing: 0) {
+                SettingsPageHeader(page: .nowPlaying)
+                NowPlayingDashboard(environment: environment) { selection = $0 }
+            }
         case .island: IslandSettingsPage(settings: environment.settings)
         case .screenSaver: ScreenSaverSettingsPage(environment: environment)
         case .desktop: DesktopSettingsPage(settings: environment.settings)
@@ -209,6 +213,7 @@ struct SettingsView: View {
                     .scrollContentBackground(.hidden)
             }
         case .sound: SoundSettingsPage(environment: environment)
+        case .headphones: HeadphonesSettingsPage(environment: environment)
         case .diary: DiarySettingsPage(environment: environment)
         case .beatGlow: BeatGlowSettingsPage(environment: environment)
         case .keys:

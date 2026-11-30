@@ -5,7 +5,6 @@ struct IslandSettingsPage: View {
 
     var body: some View {
         SettingsPageScaffold(page: .island) {
-            GlassAppearanceSection(settings: settings, title: "Island · Liquid Glass")
             Section {
                 FeatureToggleRow(title: "Island", caption: "Around the notch while music plays (a pill under the menu bar on other displays)",
                                  isOn: $settings.islandEnabled)
@@ -33,7 +32,7 @@ struct IslandSettingsPage: View {
             } header: {
                 Text("Opening")
             } footer: {
-                Text("You can also pull the island down with a drag or a two-finger swipe, and push it back up. When it's open, swipe sideways or click the dots to switch between Player and Lyrics.")
+                Text("You can also pull the island down with a drag or a two-finger swipe, and push it back up. When it's open, swipe sideways or click the dots to change page. Its glass is set under Liquid Glass.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             .disabled(!settings.islandEnabled)
@@ -49,20 +48,32 @@ struct IslandSettingsPage: View {
                 }
                 Toggle("Heart beside the song", isOn: $settings.islandShowsHeart)
                     .disabled(settings.islandLeftButton == .like)
+                if NSScreen.screens.contains(where: { $0.safeAreaInsets.top > 0 }) {
+                    Picker("Shape", selection: $settings.islandFloats) {
+                        Text("Around the notch").tag(false)
+                        Text("Floating below it").tag(true)
+                    }
+                }
                 Picker("Display", selection: $settings.islandOnMainDisplay) {
                     Text("At the MacBook's notch").tag(false)
                     Text("On the main display").tag(true)
                 }
                 .help("With a monitor connected, the main display is the one with the menu bar.")
-                Picker("Without a notch", selection: $settings.islandClassicPill) {
-                    Text("Floating under the menu bar").tag(false)
-                    Text("Classic: in the menu bar").tag(true)
-                }
-                if !settings.islandClassicPill {
-                    LabeledSlider(title: "Floating height", value: $settings.islandFloatingDrop, range: 0...60, step: 2) {
-                        $0 == 0 ? "Just under the menu bar" : "\(Int($0)) pt lower"
+                if NSScreen.screens.contains(where: { $0.safeAreaInsets.top == 0 }) {
+                    Picker("Without a notch", selection: $settings.islandClassicPill) {
+                        Text("Floating under the menu bar").tag(false)
+                        Text("Classic: in the menu bar").tag(true)
                     }
-                    Toggle("Floating island stays on top of windows", isOn: $settings.islandOnTop)
+                    if !settings.islandClassicPill {
+                        LabeledSlider(title: "Floating height", value: $settings.islandFloatingDrop, range: 0...60, step: 2) {
+                            $0 == 0 ? "Top" : "\(Int($0)) pt"
+                        }
+                        Toggle("Floating island stays on top of windows", isOn: $settings.islandOnTop)
+                    }
+                }
+                Picker("Beside the notch", selection: $settings.islandRecord) {
+                    Text("Cover").tag(false)
+                    Text("Turning record").tag(true)
                 }
                 Toggle("Visualizer bars when closed", isOn: $settings.islandShowsBars)
             }

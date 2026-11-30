@@ -19,8 +19,11 @@ enum BrowserVideoBridge {
 
     /// Extension side: store the state, ping Hum, and return a waiting command (once).
     static func receive(_ state: [String: Any]) -> [String: Any] {
+        let now = Date().timeIntervalSince1970
+        let current = (try? Data(contentsOf: stateURL)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        guard accepts(state, over: current, now: now) else { return [:] }
         var stamped = state
-        stamped["updated"] = Date().timeIntervalSince1970
+        stamped["updated"] = now
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         if let data = try? JSONSerialization.data(withJSONObject: stamped) {
             try? data.write(to: stateURL, options: .atomic)
@@ -33,6 +36,17 @@ enum BrowserVideoBridge {
         // Commands older than a few seconds are stale.
         if let issued = command["issued"] as? Double, Date().timeIntervalSince1970 - issued > 5 { return [:] }
         return ["command": command]
+    }
+
+    /// Several pages can report at once. One owns the island: it keeps it while it plays, and a
+    /// paused or closed page never displaces another. Only the owner receives commands.
+    static func accepts(_ incoming: [String: Any], over current: [String: Any]?, now: Double) -> Bool {
+        guard let id = incoming["id"] as? String else { return false }
+        guard let current, let owner = current["id"] as? String, owner != id else { return true }
+        if incoming["gone"] as? Bool == true || incoming["paused"] as? Bool != false { return false }
+        let fresh = now - (current["updated"] as? Double ?? 0) < 3
+        let ownerPlays = current["gone"] as? Bool != true && current["paused"] as? Bool == false
+        return !(fresh && ownerPlays)
     }
 
     /// Hum side: leave a command for the next report.

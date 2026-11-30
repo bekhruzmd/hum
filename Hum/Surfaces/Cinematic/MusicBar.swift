@@ -82,6 +82,8 @@ struct MusicBar: View {
     let data: CinematicSceneData
     let animate: Bool
     @Binding var isArtworkExpanded: Bool
+    /// What clicking the big cover does; nil collapses it.
+    var onBigCover: (() -> Void)? = nil
     var actions: MusicBarActions? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -220,7 +222,7 @@ struct MusicBar: View {
     }
 
     private func artworkButton(size: CGFloat, expanded: Bool) -> some View {
-        Button(action: toggleArtwork) {
+        Button { if expanded, let onBigCover { onBigCover() } else { toggleArtwork() } } label: {
             Group {
                 if let artwork = data.artwork {
                     Image(nsImage: artwork).resizable().aspectRatio(contentMode: .fill)
@@ -236,8 +238,8 @@ struct MusicBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(MusicBarButtonStyle())
-        .help(expanded ? "Collapse artwork" : "Expand artwork")
-        .accessibilityLabel(expanded ? "Collapse artwork" : "Expand artwork")
+        .help(expanded ? (onBigCover == nil ? "Collapse artwork" : "Show lyrics") : "Expand artwork")
+        .accessibilityLabel(expanded ? (onBigCover == nil ? "Collapse artwork" : "Show lyrics") : "Expand artwork")
     }
 
     private func control(_ symbol: String, label: String, size: CGFloat, action: (() -> Void)?) -> some View {
@@ -254,14 +256,10 @@ private struct MusicBarControl: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var isHovered = false
-    @State private var taps = 0
 
     var body: some View {
         if let action {
             Button {
-                if !reduceMotion && (symbol.hasPrefix("backward") || symbol.hasPrefix("forward")) {
-                    taps += 1
-                }
                 action()
             } label: {
                 icon
@@ -283,15 +281,14 @@ private struct MusicBarControl: View {
     private var icon: some View {
         Image(systemName: symbol)
             .font(.system(size: size, weight: .semibold))
-            .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace.downUp.byLayer))
-            .symbolEffect(.bounce.byLayer, value: taps)
+            .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace.offUp))
             .animation(.easeOut(duration: 0.16), value: symbol)
             .frame(width: 36, height: 34)
             .contentShape(Rectangle())
     }
 }
 
-/// Primary play/pause control glass disc on macOS 26+, matching Needle's tactile button glass.
+/// Primary play/pause control glass disc on macOS 26+.
 private struct MusicBarPlayGlass: ViewModifier {
     let enabled: Bool
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency

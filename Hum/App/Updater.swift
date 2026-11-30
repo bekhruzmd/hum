@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import Foundation
 import Observation
 
@@ -24,6 +25,8 @@ final class Updater {
         didSet { UserDefaults.standard.set(checksDaily, forKey: "updaterChecksDaily") }
     }
     @ObservationIgnored private var downloadURL: URL?
+    @ObservationIgnored private var digest: String?
+    @ObservationIgnored private var version = ""
     @ObservationIgnored private var timer: Timer?
 
     static var currentVersion: String {
@@ -60,6 +63,8 @@ final class Updater {
                     return
                 }
                 downloadURL = asset.browser_download_url
+                digest = asset.digest
+                self.version = version
                 status = .available(version: version, notes: release.body ?? "")
             } catch {
                 status = .failed("Couldn't reach GitHub. Check the internet and try again.")
@@ -74,6 +79,12 @@ final class Updater {
             do {
                 let (file, _) = try await URLSession.shared.download(from: downloadURL)
                 status = .installing
+                // The exact file GitHub lists for this release. (Hum has no developer certificate,
+                // so this ties the update to the GitHub account, not to a signing identity.)
+                guard let digest, let data = try? Data(contentsOf: file, options: .mappedIfSafe),
+                      Self.matches(data, digest: digest) else {
+                    throw UpdateError("The download doesn't match the release on GitHub.")
+                }
                 let work = FileManager.default.temporaryDirectory.appendingPathComponent("HumUpdate-\(UUID().uuidString)")
                 try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
                 let zip = work.appendingPathComponent("Hum.zip")
@@ -84,6 +95,10 @@ final class Updater {
                 // It must be Hum, and its signature must be intact.
                 guard Bundle(url: app)?.bundleIdentifier == Bundle.main.bundleIdentifier else {
                     throw UpdateError("The download isn't Hum.")
+                }
+                guard Bundle(url: app)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == version,
+                      Self.isNewer(version, than: Self.currentVersion) else {
+                    throw UpdateError("The download isn't version \(version).")
                 }
                 try await Self.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", app.path])
                 try relaunch(replacingWith: app)
@@ -101,17 +116,27 @@ final class Updater {
         guard FileManager.default.isWritableFile(atPath: current.deletingLastPathComponent().path) else {
             throw UpdateError("Hum can't replace itself here. Move it to Applications first.")
         }
+        // Paths are arguments, never script text. The old app only leaves once the new copy is
+        // complete beside it, and comes back if the swap fails.
         let script = """
-        while kill -0 \(ProcessInfo.processInfo.processIdentifier) 2>/dev/null; do sleep 0.2; done
-        mv "\(current.path)" "$HOME/.Trash/Hum-old-$(date +%s).app"
-        /usr/bin/ditto "\(newApp.path)" "\(current.path)"
-        /usr/bin/open "\(current.path)"
+        while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
+        rm -rf "$3.new"
+        if /usr/bin/ditto "$2" "$3.new"; then
+          old="$HOME/.Trash/Hum-old-$(date +%s).app"
+          if mv "$3" "$old"; then mv "$3.new" "$3" || mv "$old" "$3"; fi
+        fi
+        /usr/bin/open "$3"
         """
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = ["-c", script]
+        process.arguments = ["-c", script, "hum-update", String(ProcessInfo.processInfo.processIdentifier), newApp.path, current.path]
         try process.run()
         NSApp.terminate(nil)
+    }
+
+    nonisolated static func matches(_ data: Data, digest: String) -> Bool {
+        let hex = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        return digest.lowercased() == "sha256:" + hex
     }
 
     nonisolated static func isNewer(_ candidate: String, than current: String) -> Bool {
@@ -141,6 +166,7 @@ final class Updater {
         struct Asset: Decodable {
             let name: String
             let browser_download_url: URL
+            let digest: String?
         }
         let tag_name: String
         let body: String?

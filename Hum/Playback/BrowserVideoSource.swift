@@ -25,7 +25,7 @@ struct BrowserVideoSource: PlaybackSource {
     static func state(for video: BrowserVideoBridge.VideoState, now: Date = Date()) -> PlaybackState? {
         let age = now.timeIntervalSince(video.updated)
         guard age < (video.paused ? pausedGrace : staleAfter) else { return nil }
-        let track = Track(title: video.title, artist: video.artist, album: video.album,
+        let track = Track(title: video.title, artist: video.artist, album: video.album.isEmpty ? video.title : video.album,
                           duration: max(0, video.duration), artworkURL: video.artwork, player: .safari)
         return PlaybackState(track: track, position: video.position, isPlaying: !video.paused, fetchedAt: video.updated)
     }

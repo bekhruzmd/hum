@@ -29,6 +29,7 @@
 		1F1C35D54D5DD99AEA9EB8E4 /* AlbumPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9336D874FBED2A30A702EA17 /* AlbumPalette.swift */; };
 		206F3959B16C9BA462862AFD /* SoundEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D1965139DF838BCFF1F2CC8 /* SoundEngine.swift */; };
 		2356633A88AD859E33D2AC86 /* ClockFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = A31350D7A6F9E54C6EDBFF11 /* ClockFaces.swift */; };
+		239FF0BEA9F10CF817A9FFDF /* HostingBox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E045716180F2651ACEA8776 /* HostingBox.swift */; };
 		24AEA7A188CDC0239CD404C0 /* PlaybackBars.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6700C5263256663716CE4892 /* PlaybackBars.swift */; };
 		25903D060BE08830CF6E6737 /* LockScreenController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01900BFF5437306CC63807FE /* LockScreenController.swift */; };
 		2712BFE4B30D4479B7A1D370 /* LRCParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A7214A89BA961F2B8081A78 /* LRCParserTests.swift */; };
@@ -67,6 +68,7 @@
 		60FBBEFCEE4E113A9C497F1E /* SaverModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 988A92A1AD736C1F565EE776 /* SaverModel.swift */; };
 		6178B3AA5B8BF705D7976B39 /* Play.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD95B0B9F7AAC43C7D756847 /* Play.swift */; };
 		62727B7D47D07C9CF10D0DEE /* MusicSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25F3F0BCD510BF4E347F126B /* MusicSource.swift */; };
+		64210DA700CBF73DB1DFB5BF /* IslandWide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A4F6AB655C7AADA750435B5 /* IslandWide.swift */; };
 		65542DA029F1DADDEB0F1024 /* BeatGlowSettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2181F6E98C5075554C34286F /* BeatGlowSettingsPage.swift */; };
 		65922239CB743CE534DBB4EE /* GlowEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48396037ECE92EF085910DE4 /* GlowEffect.swift */; };
 		6717B6033A15A12FEA3E8700 /* thumbnail@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = CD2C09C49E883BD973C3B941 /* thumbnail@2x.png */; };
@@ -74,9 +76,11 @@
 		683A7C4AB439CFA789AE1C44 /* DisplayEdgeSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63A6ED1258E68784878367DF /* DisplayEdgeSettings.swift */; };
 		697A5DA5770D661572AAA33B /* MusicBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72255BDA2B66902988D97CDD /* MusicBar.swift */; };
 		6BA0DB613DA91C43D38D2DA8 /* WindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F6095E6D1F2DC9BD329B94D /* WindowManager.swift */; };
+		6D1EA9AAA9AB628B6751D749 /* IslandRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33981D0A0BBA807866B8E8E2 /* IslandRecord.swift */; };
 		6DC3A24514B20428D8C1FE9C /* LyricsModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21606E340A0D4C9324CB58F4 /* LyricsModels.swift */; };
 		6E6456413D7D9717A565AA81 /* LyricEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = B12A126AB01E328A235275D0 /* LyricEffect.swift */; };
 		6F1F5BC3F60793F0CCC82EBE /* ArtworkLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3DE4E6684089D574398509B /* ArtworkLoader.swift */; };
+		70C8309FD47E31DFA6A9BF80 /* PermissionsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = C04901E95A9C9E707A5F7F24 /* PermissionsSection.swift */; };
 		718303203344432329E2B429 /* MonochromeArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6332A1CD428C5BDAF5397E2 /* MonochromeArtwork.swift */; };
 		71C3F40837E60B6AC1F626DA /* MenuBarContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 626D30B0BCC98BE8E15294CA /* MenuBarContent.swift */; };
 		72017F3BD6DA61DDD334A98F /* PlaybackBars.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6700C5263256663716CE4892 /* PlaybackBars.swift */; };
@@ -102,6 +106,7 @@
 		8BA09230B0E74B0C6878E4D0 /* IslandWallpaper.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6B5B591F3834D8BBCD33076 /* IslandWallpaper.swift */; };
 		8CCF4318693BA852DF543925 /* KeyCombo.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDD5B30E72C8B66DFB711666 /* KeyCombo.swift */; };
 		92CF049D89D058B8566F5ACC /* Scrubber.swift in Sources */ = {isa = PBXBuildFile; fileRef = D453377494C2409DA65082B7 /* Scrubber.swift */; };
+		92FE0B7006D22F3DACF264C7 /* GlowPlacement.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2329B5758998383D8A4EC99 /* GlowPlacement.swift */; };
 		965D451046914CA0BD610DD3 /* CinematicRefraction.metal in Sources */ = {isa = PBXBuildFile; fileRef = 815583389103DD01FCCCC9CE /* CinematicRefraction.metal */; };
 		97D83D72D690425F690C7B73 /* PlaybackSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF1C6CA00F676C7759B9EECD /* PlaybackSource.swift */; };
 		98B880C44BC0936500FEAAB5 /* AlbumPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9336D874FBED2A30A702EA17 /* AlbumPalette.swift */; };
@@ -125,6 +130,7 @@
 		B6F19DCA9F153C6AC39C0982 /* HumSaver.bundle in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = 736635D8923F8BDDEF90DC51 /* HumSaver.bundle */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		B9D216AE35031B461318B14A /* BluetoothBattery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 564C01162D1BCCB827F4A1D2 /* BluetoothBattery.swift */; };
 		BA0778DA6D5D0F9AECEDAB88 /* IslandWidgetStores.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E514BE550A200F921739E9F /* IslandWidgetStores.swift */; };
+		BAE740308BC4630CC90D04AA /* NowPlayingDashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9CA623EA1EE6A0CDFB1FB37 /* NowPlayingDashboard.swift */; };
 		BB198B3C981CFF784EDD1DBB /* DisplayEdgeGlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1B7A4FDB14D4BF2E992B667 /* DisplayEdgeGlow.swift */; };
 		BB9B06360E9C7897A825B96E /* HumApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E8451C99E7C665060C2E22 /* HumApp.swift */; };
 		BF974A658516627C545B697F /* manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 071C9F56EEE14D9379E618DB /* manifest.json */; };
@@ -155,6 +161,7 @@
 		E20B27695BEBD90B77728AC9 /* SeededRandom.swift in Sources */ = {isa = PBXBuildFile; fileRef = F55D4A74849F57CB916B6431 /* SeededRandom.swift */; };
 		E5EA81489787ACDC46A53500 /* HumToast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 275BEE98502E5ADF4F707EAB /* HumToast.swift */; };
 		E7BC666F7C898433CF62A738 /* MonochromeArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6332A1CD428C5BDAF5397E2 /* MonochromeArtwork.swift */; };
+		E8A24526D5EC84494486CB25 /* HeadphonesSettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B958279172C3DFB82DD8D0CD /* HeadphonesSettingsPage.swift */; };
 		E926D797AEB218D200170567 /* WeatherStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F5008A0A33166553E5D6928 /* WeatherStore.swift */; };
 		E98FF0BB9A98C6A2EF784CBC /* TurntableView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E99AC379AB270C20B453EE7 /* TurntableView.swift */; };
 		EA35750754FEDB1F316ED0FB /* CinematicRefraction.metal in Sources */ = {isa = PBXBuildFile; fileRef = 815583389103DD01FCCCC9CE /* CinematicRefraction.metal */; };
@@ -257,6 +264,7 @@
 		275BEE98502E5ADF4F707EAB /* HumToast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HumToast.swift; sourceTree = "<group>"; };
 		27E79033DAE07EBED33AA52C /* SoundSynth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundSynth.swift; sourceTree = "<group>"; };
 		2E1C02624FF11C4B29BAB607 /* LiveScenes.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = LiveScenes.metal; sourceTree = "<group>"; };
+		33981D0A0BBA807866B8E8E2 /* IslandRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandRecord.swift; sourceTree = "<group>"; };
 		36C6216A08E2954777DD79E4 /* DiaryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryStore.swift; sourceTree = "<group>"; };
 		37D8C6AA6D06AA4485F28544 /* SettingsWindowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowTests.swift; sourceTree = "<group>"; };
 		384D12951564C2AB08C90647 /* WhatsNewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsNewView.swift; sourceTree = "<group>"; };
@@ -276,6 +284,7 @@
 		49214E77307D577810C66FE1 /* content.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = content.js; sourceTree = "<group>"; };
 		4C4B8F07648DB88929BBB312 /* KaraokeFillEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaraokeFillEffect.swift; sourceTree = "<group>"; };
 		4D643342F71C7AAE672BB3AF /* IslandWidgetPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandWidgetPages.swift; sourceTree = "<group>"; };
+		4E045716180F2651ACEA8776 /* HostingBox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostingBox.swift; sourceTree = "<group>"; };
 		50126091163642362E34E3C7 /* BeatGlowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeatGlowController.swift; sourceTree = "<group>"; };
 		506B3BAF4289D5F0D4BA24B3 /* HotkeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyManager.swift; sourceTree = "<group>"; };
 		51603875E4EE2367AC9F1BC3 /* IdleScreenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenView.swift; sourceTree = "<group>"; };
@@ -288,6 +297,7 @@
 		56BEBAE3AA677A60AB342415 /* IslandGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandGeometry.swift; sourceTree = "<group>"; };
 		57B9288A709985A92958A959 /* PlayerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerApp.swift; sourceTree = "<group>"; };
 		585010E332D2C8FFD45F5DF1 /* HumTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HumTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5A4F6AB655C7AADA750435B5 /* IslandWide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandWide.swift; sourceTree = "<group>"; };
 		5C2D033E45210D705ACC2EA1 /* SafariWebExtensionHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariWebExtensionHandler.swift; sourceTree = "<group>"; };
 		5C9E18352371283D5896A107 /* StudioGlass.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = StudioGlass.metal; sourceTree = "<group>"; };
 		626D30B0BCC98BE8E15294CA /* MenuBarContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarContent.swift; sourceTree = "<group>"; };
@@ -342,9 +352,13 @@
 		B46983A1546382B9DF6B1E1D /* TransportControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransportControls.swift; sourceTree = "<group>"; };
 		B560FD35E135300FA02FF216 /* _locales */ = {isa = PBXFileReference; lastKnownFileType = folder; name = _locales; path = HumSafari/Resources/_locales; sourceTree = SOURCE_ROOT; };
 		B5A9345C897A934AD2D34F42 /* NetEaseLyricsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetEaseLyricsService.swift; sourceTree = "<group>"; };
+		B958279172C3DFB82DD8D0CD /* HeadphonesSettingsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadphonesSettingsPage.swift; sourceTree = "<group>"; };
+		B9CA623EA1EE6A0CDFB1FB37 /* NowPlayingDashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingDashboard.swift; sourceTree = "<group>"; };
+		C04901E95A9C9E707A5F7F24 /* PermissionsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionsSection.swift; sourceTree = "<group>"; };
 		C05406D0FB386A08559ACC07 /* SystemAudioTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemAudioTap.swift; sourceTree = "<group>"; };
 		C0E8451C99E7C665060C2E22 /* HumApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HumApp.swift; sourceTree = "<group>"; };
 		C1EC476D1F81175925A9AF38 /* SystemLevels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemLevels.swift; sourceTree = "<group>"; };
+		C2329B5758998383D8A4EC99 /* GlowPlacement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlowPlacement.swift; sourceTree = "<group>"; };
 		C2D23C54EC0F5C1455294F93 /* LRCParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LRCParser.swift; sourceTree = "<group>"; };
 		C47D4E0620D74779652D07A2 /* TypewriterEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypewriterEffect.swift; sourceTree = "<group>"; };
 		C5D3C82EE903D1B342916266 /* ScreensaverCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreensaverCommand.swift; sourceTree = "<group>"; };
@@ -502,6 +516,7 @@
 			isa = PBXGroup;
 			children = (
 				50126091163642362E34E3C7 /* BeatGlowController.swift */,
+				C2329B5758998383D8A4EC99 /* GlowPlacement.swift */,
 			);
 			path = BeatGlow;
 			sourceTree = "<group>";
@@ -557,9 +572,11 @@
 				56BEBAE3AA677A60AB342415 /* IslandGeometry.swift */,
 				869BE21FE66EBEB9D97B51AF /* IslandOutline.swift */,
 				A03ADE29708F3582A15B5921 /* IslandPanel.swift */,
+				33981D0A0BBA807866B8E8E2 /* IslandRecord.swift */,
 				B187FD5885E616971AE5C7C4 /* IslandShape.swift */,
 				E7331D2E9BA41F3E5E07D9B2 /* IslandView.swift */,
 				E6B5B591F3834D8BBCD33076 /* IslandWallpaper.swift */,
+				5A4F6AB655C7AADA750435B5 /* IslandWide.swift */,
 				4D643342F71C7AAE672BB3AF /* IslandWidgetPages.swift */,
 				6700C5263256663716CE4892 /* PlaybackBars.swift */,
 				D453377494C2409DA65082B7 /* Scrubber.swift */,
@@ -578,9 +595,12 @@
 				814EED4EF775BC2C697A322E /* FeatureSettingsPages.swift */,
 				EEC55E560306610E61160E13 /* GeneralSettingsTab.swift */,
 				06BB7A97C0113539D4BB19A0 /* GlassSettingsControls.swift */,
+				B958279172C3DFB82DD8D0CD /* HeadphonesSettingsPage.swift */,
 				C6C1C5EBAE539DDF5879B59E /* IslandSettingsPage.swift */,
 				8FDD8F404BDE32215BCFFC0D /* LyricsSettingsTab.swift */,
+				B9CA623EA1EE6A0CDFB1FB37 /* NowPlayingDashboard.swift */,
 				F9F048D5DB1545F9C07701C8 /* OnboardingView.swift */,
+				C04901E95A9C9E707A5F7F24 /* PermissionsSection.swift */,
 				39A6121F48DD569CC1969A6E /* ScreenSaverSettingsPage.swift */,
 				776D070219A09279C9E0DB1B /* SettingsComponents.swift */,
 				AE28812388702A693285E830 /* SettingsView.swift */,
@@ -729,6 +749,7 @@
 			children = (
 				13DC146A3DB8BA742CE42ECB /* AppDelegate.swift */,
 				3BBFF3EBC7AEBC624ED92BB2 /* AppEnvironment.swift */,
+				4E045716180F2651ACEA8776 /* HostingBox.swift */,
 				C0E8451C99E7C665060C2E22 /* HumApp.swift */,
 				84A2E080BCF034348DFC4510 /* ObservationLoop.swift */,
 				CBBDBA185A81060893684A1E /* RenderGate.swift */,
@@ -998,7 +1019,10 @@
 				29B96AECC4B5FCFEF1DA5C3E /* GeneralSettingsTab.swift in Sources */,
 				C06C2E798D06C30B96FD70A4 /* GlassSettingsControls.swift in Sources */,
 				65922239CB743CE534DBB4EE /* GlowEffect.swift in Sources */,
+				92FE0B7006D22F3DACF264C7 /* GlowPlacement.swift in Sources */,
 				F1013D9FED0CEA455294C0C5 /* HeaderView.swift in Sources */,
+				E8A24526D5EC84494486CB25 /* HeadphonesSettingsPage.swift in Sources */,
+				239FF0BEA9F10CF817A9FFDF /* HostingBox.swift in Sources */,
 				AE776C9439B2CD6778C4CC99 /* HotkeyManager.swift in Sources */,
 				5F6F10A239363191BE9115C4 /* HotkeyStore.swift in Sources */,
 				BB9B06360E9C7897A825B96E /* HumApp.swift in Sources */,
@@ -1009,10 +1033,12 @@
 				78AFDC76396903BEADCE04B1 /* IslandGeometry.swift in Sources */,
 				141E3B50CA12014634B31259 /* IslandOutline.swift in Sources */,
 				1500EEAD1ABAF70828CA5C24 /* IslandPanel.swift in Sources */,
+				6D1EA9AAA9AB628B6751D749 /* IslandRecord.swift in Sources */,
 				F103F9AC4B96C0AD2B58BCDF /* IslandSettingsPage.swift in Sources */,
 				3A1A654F469F50B7D8FC76CD /* IslandShape.swift in Sources */,
 				3E9AFA8E242B7E1747DB4292 /* IslandView.swift in Sources */,
 				8BA09230B0E74B0C6878E4D0 /* IslandWallpaper.swift in Sources */,
+				64210DA700CBF73DB1DFB5BF /* IslandWide.swift in Sources */,
 				B04B7C6F1681EAFF1AC418DB /* IslandWidgetPages.swift in Sources */,
 				BA0778DA6D5D0F9AECEDAB88 /* IslandWidgetStores.swift in Sources */,
 				551574C83CD564E72B1A1E6A /* KaraokeFillEffect.swift in Sources */,
@@ -1038,11 +1064,13 @@
 				62727B7D47D07C9CF10D0DEE /* MusicSource.swift in Sources */,
 				F90634063EC712E1024D74CE /* NetEaseLyricsService.swift in Sources */,
 				F71FEA1A7AC46D2B61583498 /* NetEaseParser.swift in Sources */,
+				BAE740308BC4630CC90D04AA /* NowPlayingDashboard.swift in Sources */,
 				F3CB78D4ED05BFAB9617D6CA /* NowPlayingStore.swift in Sources */,
 				F93D23ED5EF3F97C67B368F7 /* ObservationLoop.swift in Sources */,
 				F253096F6B6731310C375E14 /* OffsetStore.swift in Sources */,
 				57B7099AAE3917D4B51D78E1 /* OnboardingView.swift in Sources */,
 				135ED15E92CE013FB466244C /* OutputDevices.swift in Sources */,
+				70C8309FD47E31DFA6A9BF80 /* PermissionsSection.swift in Sources */,
 				6178B3AA5B8BF705D7976B39 /* Play.swift in Sources */,
 				72017F3BD6DA61DDD334A98F /* PlaybackBars.swift in Sources */,
 				57B5069B0E8F299740752B7F /* PlaybackParser.swift in Sources */,

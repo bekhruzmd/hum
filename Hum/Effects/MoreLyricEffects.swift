@@ -5,6 +5,8 @@ import SwiftUI
 @MainActor
 enum LyricPulse {
     static var provider: ((Date) -> Double?)?
+    /// Settings › Lyrics › Movement. 1 is the designed amount.
+    static var movement: Double = 1
 
     static func value(at time: TimeInterval) -> Double {
         provider?(Date()) ?? (0.25 + 0.2 * sin(time * 2.4))
@@ -19,33 +21,25 @@ struct ChromeEffect: LyricEffect {
             ForEach(words.indices, id: \.self) { index in
                 let fill = context.fillForLayoutWord(index)
                 let sweep = -0.4 + fill * 1.8
-                let isSung = fill > 0
                 Text(words[index].text)
                     .font(.system(size: context.fontSize, weight: .heavy, design: .default))
-                    // Needle fx_chrome-inspired 7-stop beveled metallic reflection
                     .foregroundStyle(LinearGradient(stops: [
-                        .init(color: Color(white: isSung ? 0.98 : 0.60), location: 0),
-                        .init(color: Color(white: isSung ? 0.70 : 0.45), location: 0.22),
-                        .init(color: Color(white: isSung ? 1.00 : 0.85), location: 0.48),
-                        .init(color: Color(white: isSung ? 0.18 : 0.12), location: 0.51),
-                        .init(color: Color(white: isSung ? 0.38 : 0.25), location: 0.58),
-                        .init(color: Color(white: isSung ? 0.82 : 0.55), location: 0.82),
-                        .init(color: Color(white: isSung ? 0.95 : 0.70), location: 1.0)
+                        .init(color: Color(white: 0.55), location: 0),
+                        .init(color: Color(white: 0.95), location: 0.42),
+                        .init(color: Color(white: 0.35), location: 0.5),
+                        .init(color: Color(white: 0.8), location: 1)
                     ], startPoint: .top, endPoint: .bottom))
                     .overlay {
-                        // Diagonal thin-film iridescence sweep flash across the beveled chrome
                         LinearGradient(stops: [
-                            .init(color: .clear, location: max(0, sweep - 0.22)),
-                            .init(color: context.palette.highlight.opacity(0.85), location: min(1, max(0, sweep - 0.05))),
+                            .init(color: .clear, location: max(0, sweep - 0.15)),
                             .init(color: .white, location: min(1, max(0, sweep))),
-                            .init(color: context.palette.primary.opacity(0.75), location: min(1, max(0, sweep + 0.05))),
-                            .init(color: .clear, location: min(1, sweep + 0.22))
-                        ], startPoint: .topLeading, endPoint: .bottomTrailing)
+                            .init(color: .clear, location: min(1, sweep + 0.15))
+                        ], startPoint: .leading, endPoint: .trailing)
                         .mask(Text(words[index].text).font(.system(size: context.fontSize, weight: .heavy)))
                         .opacity(fill > 0 && fill < 1 ? 1 : 0)
                     }
-                    .opacity(isSung ? 1 : 0.42)
-                    .shadow(color: isSung ? context.palette.highlight.opacity(0.4) : .clear, radius: 10)
+                    .opacity(fill > 0 ? 1 : 0.45)
+                    .shadow(color: context.palette.highlight.opacity(fill > 0 ? 0.5 : 0), radius: 8)
                     .fixedSize()
             }
         }
@@ -67,7 +61,7 @@ struct FlyThroughEffect: LyricEffect {
                 let scale = depth >= 0 ? 1 - depth * 0.85 : 1 - depth * 1.6
                 let opacity = depth >= 0 ? pow(1 - depth, 1.6) : max(0, 1 + depth * 3)
                 let angle = Double(index) * 2.39996
-                let spread = context.fontSize * 2.6 * max(0, depth)
+                let spread = context.fontSize * CGFloat(2.6 * max(0, depth) * LyricPulse.movement)
                 Text(word.text)
                     .font(.system(size: context.fontSize, weight: .bold, design: .rounded))
                     .foregroundStyle(lead <= 0 ? AnyShapeStyle(context.palette.highlight) : AnyShapeStyle(.primary))
@@ -124,7 +118,7 @@ struct SpiralEffect: LyricEffect {
             ForEach(words.indices, id: \.self) { index in
                 let step: Double = Double(index) - current
                 let distance: Double = abs(step)
-                let theta: Double = step * 0.85 + context.time * 0.2
+                let theta: Double = step * 0.85 + context.time * 0.2 * LyricPulse.movement
                 let radius: CGFloat = step == 0 ? 0 : context.fontSize * CGFloat(1.1 + distance * 0.9)
                 let sizeFactor: CGFloat = step == 0 ? 1.15 : CGFloat(max(0.5, 1 - distance * 0.12))
                 let opacity: Double = max(0.15, 1 - distance * 0.16)
@@ -214,7 +208,7 @@ struct WaveformEffect: LyricEffect {
         let words = context.layoutWords
         let current = context.currentWordIndex ?? -1
         let pulse = LyricPulse.value(at: context.time)
-        let amplitude = context.fontSize * (0.15 + 0.55 * pulse)
+        let amplitude = context.fontSize * CGFloat((0.15 + 0.55 * pulse) * LyricPulse.movement)
         FlowLayout(alignment: context.alignment, spacing: context.wordSpacing, lineSpacing: context.rowSpacing) {
             ForEach(words.indices, id: \.self) { index in
                 let fill = context.fillForLayoutWord(index)
@@ -246,7 +240,7 @@ struct CollageEffect: LyricEffect {
                 let fill = context.fillForLayoutWord(index)
                 let paper = colors.isEmpty ? Color.white : colors[index % colors.count]
                 let design = Self.designs[Int(Double(random.nextUnit()) * Double(Self.designs.count)) % Self.designs.count]
-                let tilt = (Double(random.nextUnit()) - 0.5) * 9
+                let tilt = (Double(random.nextUnit()) - 0.5) * 9 * LyricPulse.movement
                 let size = context.fontSize * (0.85 + Double(random.nextUnit()) * 0.35)
                 Text(words[index].text)
                     .font(.system(size: size, weight: Double(random.nextUnit()) > 0.5 ? .black : .bold, design: design))

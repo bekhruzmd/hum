@@ -22,6 +22,19 @@ enum DesktopMode: String, CaseIterable, Identifiable {
     }
 }
 
+extension DesktopMode {
+    var summary: String {
+        switch self {
+        case .off: return "Nothing drawn"
+        case .lyrics: return "Words over a background"
+        case .cinematic: return "The cover, full screen"
+        case .sleeve: return "Record and its cover"
+        case .aura: return "Cover, glow and lyrics"
+        case .live: return "A scene that moves"
+        }
+    }
+}
+
 enum DesktopLyricsBackground: String, CaseIterable, Identifiable {
     case wallpaper
     case album
@@ -49,6 +62,8 @@ enum DesktopLyricsBackground: String, CaseIterable, Identifiable {
 final class DesktopWindowModel {
     /// False while the window is fully covered (occlusion), so it stops animating.
     var isVisible = true
+
+    init(isVisible: Bool = true) { self.isVisible = isVisible }
 }
 
 /// Content of one desktop-level window.

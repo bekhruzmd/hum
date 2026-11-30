@@ -81,6 +81,14 @@ final class SettingsStore {
     var desktopLyricsColor: RGB {
         didSet { if let data = try? JSONEncoder().encode(desktopLyricsColor) { defaults.set(data, forKey: "desktopLyricsColor") } }
     }
+    /// The closed island shows the cover as a turning record.
+    var islandRecord: Bool { didSet { defaults.set(islandRecord, forKey: "islandRecord") } }
+    /// Float below the menu bar even on a Mac with a notch.
+    var islandFloats: Bool { didSet { defaults.set(islandFloats, forKey: "islandFloats") } }
+    var glowPlacement: GlowPlacement { didSet { defaults.set(glowPlacement.rawValue, forKey: "glowPlacement") } }
+    /// How much the moving lyric styles move: 0 still, 1 normal, 2 lively.
+    var lyricMovement: Double { didSet { defaults.set(lyricMovement, forKey: "lyricMovement") } }
+    var lockSounds: Bool { didSet { defaults.set(lockSounds, forKey: "lockSounds") } }
     var islandShowsHeart: Bool { didSet { defaults.set(islandShowsHeart, forKey: "islandShowsHeart") } }
     var islandLeftButton: IslandLeftButton { didSet { defaults.set(islandLeftButton.rawValue, forKey: "islandLeftButton") } }
     /// Keep the display awake while lyrics are on screen and music plays.
@@ -185,6 +193,11 @@ final class SettingsStore {
         desktopLyricsCustomColor = defaults.bool(forKey: "desktopLyricsCustomColor")
         desktopLyricsColor = defaults.data(forKey: "desktopLyricsColor").flatMap { try? JSONDecoder().decode(RGB.self, from: $0) }
             ?? RGB(r: 1, g: 0.8, b: 0.4)
+        islandRecord = defaults.bool(forKey: "islandRecord")
+        islandFloats = defaults.bool(forKey: "islandFloats")
+        glowPlacement = GlowPlacement(rawValue: defaults.string(forKey: "glowPlacement") ?? "") ?? .around
+        lyricMovement = min(2, max(0, defaults.object(forKey: "lyricMovement") as? Double ?? 1))
+        lockSounds = defaults.bool(forKey: "lockSounds")
         islandShowsHeart = defaults.object(forKey: "islandShowsHeart") as? Bool ?? true
         islandLeftButton = IslandLeftButton(rawValue: defaults.string(forKey: "islandLeftButton") ?? "") ?? .repeatMode
         keepAwakeWithLyrics = defaults.object(forKey: "keepAwakeWithLyrics") as? Bool ?? true

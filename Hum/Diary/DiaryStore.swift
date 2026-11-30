@@ -20,11 +20,15 @@ final class DiaryStore {
     /// The model container for SwiftData queries from views.
     var container: ModelContainer? { modelContainer }
 
-    func start() {
+    @ObservationIgnored private var context: ModelContext?
+    @ObservationIgnored private var currentPlay: Play?
+    @ObservationIgnored private var lastSaved: TimeInterval = 0
+
+    func start(inMemory: Bool = false) {
         guard modelContainer == nil else { return }
         do {
             let schema = Schema([Play.self])
-            let configuration = ModelConfiguration("HumDiary", isStoredInMemoryOnly: false)
+            let configuration = ModelConfiguration("HumDiary", isStoredInMemoryOnly: inMemory)
             modelContainer = try ModelContainer(for: schema, configurations: [configuration])
         } catch {
             print("[Hum] Failed to create SwiftData container: \(error)")
@@ -33,16 +37,15 @@ final class DiaryStore {
 
     /// Called every poll cycle with the current playback state. Accumulates listening time
     /// and logs a `Play` once the threshold is met.
-    func update(playbackState: PlaybackState?) {
+    func update(playbackState: PlaybackState?, now: Date = Date()) {
         guard isEnabled else { return }
-        guard let state = playbackState, state.isPlaying else {
+        guard let state = playbackState, state.isPlaying, state.track.player != .safari else {
             // Paused or nothing playing: keep the accumulated time but stop counting.
             lastPollDate = nil
             return
         }
 
         let track = state.track
-        let now = Date()
 
         // Track changed: finalize previous and start fresh.
         if track != currentTrack {
@@ -70,7 +73,17 @@ final class DiaryStore {
             if accumulatedSeconds >= threshold {
                 logPlay(track: track)
             }
+        } else if accumulatedSeconds - lastSaved >= 15 {
+            saveListened()
         }
+    }
+
+    /// Keeps the logged play's listening time current.
+    private func saveListened() {
+        guard let currentPlay else { return }
+        currentPlay.secondsListened = accumulatedSeconds
+        lastSaved = accumulatedSeconds
+        try? context?.save()
     }
 
     /// Called when the track changes so the previous track's state is finalized.
@@ -83,6 +96,8 @@ final class DiaryStore {
                 logPlay(track: track)
             }
         }
+        saveListened()
+        currentPlay = nil
         currentTrack = nil
         listenStart = nil
         accumulatedSeconds = 0
@@ -93,7 +108,8 @@ final class DiaryStore {
     private func logPlay(track: Track) {
         logged = true
         guard let container = modelContainer else { return }
-        let context = ModelContext(container)
+        let context = self.context ?? ModelContext(container)
+        self.context = context
         let play = Play(
             title: track.title,
             artist: track.artist,
@@ -103,6 +119,8 @@ final class DiaryStore {
             secondsListened: accumulatedSeconds
         )
         context.insert(play)
+        currentPlay = play
+        lastSaved = accumulatedSeconds
         do {
             try context.save()
         } catch {

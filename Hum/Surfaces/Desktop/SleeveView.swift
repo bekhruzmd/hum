@@ -69,12 +69,13 @@ struct SleeveView: View {
     }
 }
 
-/// Keeps a record's angle continuous across pauses.
-struct RecordRotation {
+/// Keeps a record's angle continuous across pauses. A class, so drawing a frame can advance it.
+@MainActor
+final class RecordRotation {
     private var angle: Double = 0
     private var last: Date?
 
-    mutating func advance(to date: Date, playing: Bool) -> Double {
+    func advance(to date: Date, playing: Bool) -> Double {
         defer { last = date }
         guard playing, let last else { return angle }
         angle += date.timeIntervalSince(last) * 200 // 33⅓ rpm

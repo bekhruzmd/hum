@@ -113,8 +113,7 @@ final class WindowManager: NSObject, NSWindowDelegate {
             let hosting = InteractiveHostingView(rootView: OnboardingView(environment: environment) { [weak self] in
                 self?.onboardingWindow?.performClose(nil)
             })
-            hosting.sizingOptions = []
-            window.contentView = hosting
+            window.host(hosting)
             window.center()
             onboardingWindow = window
         }
@@ -130,8 +129,7 @@ final class WindowManager: NSObject, NSWindowDelegate {
     func showSettings(page: SettingsPage) {
         if let window = settingsWindow {
             let hosting = InteractiveHostingView(rootView: SettingsView(environment: environment, initialPage: page))
-            hosting.sizingOptions = []
-            window.contentView = hosting
+            window.host(hosting)
         } else {
             settingsWindow = makeSettingsWindow(page: page)
         }
@@ -161,8 +159,7 @@ final class WindowManager: NSObject, NSWindowDelegate {
             .onExitCommand { [weak window] in window?.close() }
             .accessibilityLabel("Album art")
         let hosting = InteractiveHostingView(rootView: AnyView(view))
-        hosting.sizingOptions = []
-        window.contentView = hosting
+        window.host(hosting)
         window.center()
         window.alphaValue = 0
         window.makeKeyAndOrderFront(nil)
@@ -186,8 +183,7 @@ final class WindowManager: NSObject, NSWindowDelegate {
             let hosting = InteractiveHostingView(rootView: WhatsNewView(environment: environment) { [weak self] in
                 self?.whatsNewWindow?.performClose(nil)
             })
-            hosting.sizingOptions = []
-            window.contentView = hosting
+            window.host(hosting)
             window.center()
             whatsNewWindow = window
         }
@@ -211,6 +207,7 @@ final class WindowManager: NSObject, NSWindowDelegate {
             defer: false
         )
         window.title = "Settings"
+        window.appearance = NSAppearance(named: .darkAqua)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isMovableByWindowBackground = false
@@ -218,8 +215,7 @@ final class WindowManager: NSObject, NSWindowDelegate {
         // window size (that once made AppKit re-layout every frame until the app quit), and a
         // hosting controller would add the title bar's height on top of the page.
         let hosting = InteractiveHostingView(rootView: SettingsView(environment: environment, initialPage: page))
-        hosting.sizingOptions = []
-        window.contentView = hosting
+        window.host(hosting)
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.center()
@@ -275,9 +271,7 @@ final class WindowManager: NSObject, NSWindowDelegate {
         window.level = .floating
         window.collectionBehavior = [.fullScreenAuxiliary]
         window.delegate = self
-        let hosting = NSHostingController(rootView: MiniPlayerContent(environment: environment))
-        hosting.sizingOptions = []
-        window.contentViewController = hosting
+        window.host(NSHostingView(rootView: MiniPlayerContent(environment: environment)))
         window.setContentSize(NSSize(width: MusicBar.width + 32, height: MusicBar.cardHeight + 32))
         window.center()
         return window
@@ -317,7 +311,7 @@ final class WindowManager: NSObject, NSWindowDelegate {
         } else if window === miniPlayerWindow {
             canRenderMiniPlayer = false
             isMiniPlayerVisible = false
-            miniPlayerWindow?.contentViewController = nil
+            miniPlayerWindow?.contentView = nil
             miniPlayerWindow = nil
         } else if window === onboardingWindow {
             environment.settings.hasCompletedOnboarding = true
@@ -394,6 +388,6 @@ private final class CoverPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override func resignKey() {
         super.resignKey()
-        close()
+        if isVisible { close() }
     }
 }

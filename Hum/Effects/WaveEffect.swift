@@ -5,7 +5,7 @@ struct WaveEffect: LyricEffect {
     func render(_ context: LyricRenderContext) -> some View {
         let words = context.layoutWords
         let current = context.currentWordIndex ?? -1
-        let amplitude = context.fontSize * 0.12
+        let amplitude = context.fontSize * CGFloat(0.12 * LyricPulse.movement)
         FlowLayout(alignment: context.alignment, spacing: context.wordSpacing, lineSpacing: context.rowSpacing) {
             ForEach(words.indices, id: \.self) { index in
                 let fill = context.fillForLayoutWord(index)

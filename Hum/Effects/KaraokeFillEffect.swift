@@ -9,7 +9,6 @@ struct KaraokeFillEffect: LyricEffect {
                 FillWord(
                     text: words[index].text,
                     fill: context.fillForLayoutWord(index),
-                    settled: min(1, max(0, (context.time - words[index].end) / 0.22)),
                     fontSize: context.fontSize,
                     tint: context.palette.highlight
                 )
@@ -22,38 +21,21 @@ struct KaraokeFillEffect: LyricEffect {
 private struct FillWord: View {
     let text: String
     let fill: Double
-    let settled: Double
     let fontSize: CGFloat
     let tint: Color
 
     var body: some View {
         let label = Text(text).font(.system(size: fontSize, weight: .bold, design: .rounded))
-        let progress = min(1, max(0, fill))
-        let emphasis = sin(progress * .pi)
         label
-            .foregroundStyle(.primary.opacity(0.25))
+            .foregroundStyle(.primary.opacity(0.32))
             .overlay(alignment: .leading) {
                 label
-                    .foregroundStyle(.primary.opacity(1 - 0.2 * settled))
+                    .foregroundStyle(.primary)
                     .mask(alignment: .leading) {
-                        // A narrow feather moves through the glyph instead of a hard crop.
-                        // Explicit end states keep unsung words dark and sung words complete.
-                        if progress <= 0 {
-                            Color.clear
-                        } else if progress >= 1 {
-                            Color.white
-                        } else {
-                            LinearGradient(stops: [
-                                .init(color: .white, location: 0),
-                                .init(color: .white, location: max(0, progress - 0.035)),
-                                .init(color: .clear, location: min(1, progress + 0.035)),
-                                .init(color: .clear, location: 1)
-                            ], startPoint: .leading, endPoint: .trailing)
-                        }
+                        Rectangle().scaleEffect(x: fill, y: 1, anchor: .leading)
                     }
-                    .shadow(color: tint.opacity(0.45 * emphasis), radius: fontSize * 0.18)
+                    .shadow(color: tint.opacity(0.55 * sin(fill * .pi)), radius: fontSize * 0.25)
             }
-            .offset(y: -fontSize * 0.035 * emphasis)
             .fixedSize()
     }
 }

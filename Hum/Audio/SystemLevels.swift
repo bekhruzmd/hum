@@ -57,6 +57,27 @@ final class SystemLevels {
         AudioObjectAddPropertyListenerBlock(id, &mute, .main, block)
     }
 
+    func setVolume(_ level: Double) {
+        var value = Float32(min(1, max(0, level)))
+        var address = Self.address(kAudioHardwareServiceDeviceProperty_VirtualMainVolume)
+        AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<Float32>.size), &value)
+        // Dragging up from mute unmutes, as macOS does.
+        if value > 0, readMute() {
+            var off = UInt32(0)
+            var mute = Self.address(kAudioDevicePropertyMute)
+            AudioObjectSetPropertyData(device, &mute, 0, nil, UInt32(MemoryLayout<UInt32>.size), &off)
+        }
+        reportVolume()
+    }
+
+    func setBrightness(_ level: Double) {
+        typealias Set = @convention(c) (UInt32, Float) -> Int32
+        guard let symbol = Self.displayServices("DisplayServicesSetBrightness") else { return }
+        // Never all the way to a black screen.
+        _ = unsafeBitCast(symbol, to: Set.self)(Self.display, Float(min(1, max(0.03, level))))
+        reportBrightness()
+    }
+
     private func reportVolume() {
         guard let volume = readVolume() else { return }
         let mute = readMute()
@@ -93,14 +114,20 @@ final class SystemLevels {
         return value != 0
     }
 
+    private static func displayServices(_ name: String) -> UnsafeMutableRawPointer? {
+        dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY).flatMap { dlsym($0, name) }
+    }
+
+    private static var display: UInt32 {
+        NSScreen.screens.first { $0.safeAreaInsets.top > 0 }
+            .flatMap { $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32 } ?? CGMainDisplayID()
+    }
+
     /// The built-in display's brightness, from DisplayServices (looked up at runtime).
     private static func brightness() -> Double? {
         typealias Get = @convention(c) (UInt32, UnsafeMutablePointer<Float>) -> Int32
-        guard let handle = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY),
-              let symbol = dlsym(handle, "DisplayServicesGetBrightness") else { return nil }
+        guard let symbol = displayServices("DisplayServicesGetBrightness") else { return nil }
         let get = unsafeBitCast(symbol, to: Get.self)
-        let display = NSScreen.screens.first { $0.safeAreaInsets.top > 0 }
-            .flatMap { $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32 } ?? CGMainDisplayID()
         var value: Float = 0
         guard get(display, &value) == 0 else { return nil }
         return Double(value)

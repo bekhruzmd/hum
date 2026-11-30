@@ -270,6 +270,8 @@ struct IslandNotice: Equatable, Identifiable {
     var tint: NSColor = .white
     /// A level (0…1) drawn as a bar, for volume and brightness.
     var level: Double? = nil
+    /// Dragging the bar sets the level.
+    var setLevel: ((Double) -> Void)? = nil
 
     static func == (a: IslandNotice, b: IslandNotice) -> Bool { a.id == b.id }
 }

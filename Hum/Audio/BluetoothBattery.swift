@@ -25,11 +25,13 @@ enum BluetoothBattery {
             let pipe = Pipe()
             process.standardOutput = pipe
             process.standardError = FileHandle.nullDevice
-            process.terminationHandler = { _ in
+            do { try process.run() } catch { continuation.resume(returning: nil); return }
+            // Read while it runs: waiting for exit first hangs once the report fills the pipe.
+            DispatchQueue.global(qos: .utility).async {
                 let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                process.waitUntilExit()
                 continuation.resume(returning: parse(data, name: name))
             }
-            do { try process.run() } catch { continuation.resume(returning: nil) }
         }
     }
 

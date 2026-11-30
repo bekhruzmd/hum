@@ -74,7 +74,7 @@ final class BeatGlowController {
         window.isReleasedWhenClosed = false
         window.animationBehavior = .none
         let geometry = DisplayEdgeGeometry.read(screen)
-        window.contentView = NSHostingView(rootView: BeatGlowView(environment: environment, display: geometry))
+        window.host(NSHostingView(rootView: BeatGlowView(environment: environment, display: geometry)))
         window.setFrame(screen.frame, display: false)
         window.alphaValue = 0
         window.orderFrontRegardless()
@@ -90,6 +90,8 @@ final class BeatGlowController {
 struct BeatGlowView: View {
     let environment: AppEnvironment
     let display: DisplayEdgeGeometry
+    /// Drawn over the lock screen, where everything else is paused.
+    var whileLocked = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date()
@@ -99,7 +101,8 @@ struct BeatGlowView: View {
         let nowPlaying = environment.nowPlaying
         let appearance = settings.glowAppearance
         let lines = environment.lyrics.timedLines
-        let animate = nowPlaying.isPlaying && environment.renderGate.canAnimate && !reduceMotion
+        let animate = nowPlaying.isPlaying && !reduceMotion
+            && (whileLocked ? !environment.renderGate.areScreensAsleep : environment.renderGate.canAnimate)
         GeometryReader { proxy in
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animate)) { timeline in
                 let lyricTime = nowPlaying.playbackState.map { environment.lyricTime($0, at: timeline.date) } ?? 0
@@ -116,6 +119,7 @@ struct BeatGlowView: View {
                 )
             }
         }
+        .glowPlacement(environment.settings.glowPlacement)
         .ignoresSafeArea()
     }
 }

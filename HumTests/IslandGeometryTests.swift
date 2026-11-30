@@ -37,13 +37,35 @@ final class IslandPanelGeometryTests: XCTestCase {
         menuBarHeight: 37)
 
     func testPanelHoldsEveryOpenSizeWithoutResizing() {
-        let panel = geometry.panelFrame(maxContent: IslandSize.large.expanded)
+        let panel = geometry.panelFrame(maxContent: IslandSize.large.wide)
         XCTAssertEqual(panel.maxY, 982, "pinned to the top of the screen")
         XCTAssertEqual(panel.midX, 756, accuracy: 0.001)
         for size in IslandSize.allCases {
             XCTAssertTrue(panel.contains(geometry.expandedFrame(content: size.expanded)), "\(size) must fit inside the panel")
+            XCTAssertTrue(panel.contains(geometry.expandedFrame(content: size.wide)), "wide \(size) must fit inside the panel")
         }
         XCTAssertTrue(panel.contains(geometry.collapsedFrame))
+    }
+
+    @MainActor
+    func testWideIslandShrinksAgainWhenClosed() {
+        let model = IslandModel()
+        model.isExpanded = true
+        model.isWide = true
+        XCTAssertEqual(model.content, model.size.wide)
+        model.isExpanded = false
+        XCTAssertFalse(model.isWide)
+        XCTAssertEqual(model.content, model.size.expanded)
+    }
+
+    /// Pressing shrink leaves the pointer outside the smaller island; that mustn't close it.
+    @MainActor
+    func testShrinkingKeepsTheWiderAreaUntilThePointerReturns() {
+        let model = IslandModel()
+        model.isExpanded = true
+        model.keepsWideHit = true
+        XCTAssertEqual(model.content, model.size.expanded)
+        XCTAssertEqual(model.hitContent, model.size.wide)
     }
 
     func testHitAreaFollowsOpenStateAndReachesTheTopEdge() {
