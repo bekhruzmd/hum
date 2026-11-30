@@ -23,10 +23,9 @@ struct PermissionsSection: View {
                 }
                 row("System audio", "Beat Glow and live scenes; only loudness is measured", audio, pane: "AudioCapture")
                 row("Location", "Weather where you are, unless you typed a city", location, pane: "LocationServices") {
-                    environment.weather.start()
-                    environment.weather.refresh(force: true)
+                    environment.weather.requestLocationAccess()
                 }
-                row("Calendar", "Today's events in the island", calendar, pane: "Calendars") { environment.calendar.start() }
+                row("Calendar", "Today's events in the island", calendar, pane: "Calendars") { environment.calendar.requestAccess() }
                 row("Camera", "The mirror in the expanded island, only while it's on", camera, pane: "Camera") {
                     AVCaptureDevice.requestAccess(for: .video) { _ in }
                 }

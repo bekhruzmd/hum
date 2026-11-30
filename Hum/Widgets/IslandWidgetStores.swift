@@ -5,8 +5,8 @@ import Observation
 
 // MARK: - Calendar
 
-/// Today's upcoming events for the island's Calendar page. Asks for calendar access the first
-/// time the page is shown.
+/// Today's upcoming events for the island's Calendar page. Reads calendar data only after an
+/// explicit request from the user.
 @Observable
 @MainActor
 final class CalendarStore {
@@ -19,23 +19,32 @@ final class CalendarStore {
         let color: NSColor
     }
 
-    enum Access: Equatable { case unknown, granted, denied }
+    enum Access: Equatable { case notAsked, granted, denied }
 
     private(set) var events: [Event] = []
-    private(set) var access: Access = .unknown
+    private(set) var access: Access = .notAsked
     @ObservationIgnored private let store = EKEventStore()
     @ObservationIgnored private var observer: NSObjectProtocol?
 
     func start() {
+        refreshAccess()
+    }
+
+    func refreshAccess() {
         switch EKEventStore.authorizationStatus(for: .event) {
         case .fullAccess, .authorized: access = .granted; reload(); observe()
         case .denied, .restricted, .writeOnly: access = .denied
-        default:
-            Task {
-                let granted = (try? await store.requestFullAccessToEvents()) ?? false
-                access = granted ? .granted : .denied
-                if granted { reload(); observe() }
-            }
+        default: access = .notAsked
+        }
+    }
+
+    func requestAccess() {
+        refreshAccess()
+        guard access == .notAsked else { return }
+        Task {
+            let granted = (try? await store.requestFullAccessToEvents()) ?? false
+            access = granted ? .granted : .denied
+            if granted { reload(); observe() }
         }
     }
 

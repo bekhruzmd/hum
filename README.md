@@ -13,7 +13,7 @@ Play something in Spotify or Apple Music and Hum brings it to the rest of your M
 
 <br/><br/>
 
-<a href="https://github.com/bekhruzmd/hum/releases/latest/download/Hum.zip">
+<a href="https://github.com/bekhruzmd/hum/releases/latest/download/Hum.dmg">
   <img src="https://img.shields.io/badge/Download%20Hum%20for%20macOS-007AFF?style=for-the-badge&logo=apple&logoColor=white" alt="Download Hum for macOS" height="46" />
 </a>
 
@@ -27,12 +27,34 @@ Play something in Spotify or Apple Music and Hum brings it to the rest of your M
 
 You need a Mac with **macOS 14 or later** and Spotify or Apple Music. Liquid Glass needs macOS 26. It is made for Apple silicon; Intel Macs are included from 0.2.2, but not tested yet.
 
-1. **[Download Hum.zip](https://github.com/bekhruzmd/hum/releases/latest/download/Hum.zip)** and double-click it.
-2. Drag **Hum** into your **Applications** folder.
-3. Double-click Hum. macOS says it can't verify it. Click **Done**, not Move to Trash.
-4. Open **System Settings → Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to Hum. Confirm with your password.
+1. **[Download Hum.dmg](https://github.com/bekhruzmd/hum/releases/latest/download/Hum.dmg)** and open it.
+2. Drag **Hum** into your **Applications** folder, then eject the Hum disk image.
+3. Open Hum. macOS says it can't verify it. Click **Done**, not Move to Trash.
+4. Open **System Settings → Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to Hum. Confirm with your password. You can also Control-click Hum in Applications and choose **Open**.
 
 Steps 3 and 4 are only for the first time. They're there because Hum isn't signed with a paid Apple developer account, so Apple hasn't checked it. Only do this for the copy from this page.
+
+### Want an AI to review the source first?
+
+An AI can help inspect the source, but it cannot certify an app as safe or prove that a downloaded binary matches the source. Review the exact release tag and the release workflow too. You can give an AI this prompt:
+
+```text
+Review this macOS app repository as a security auditor before I install it:
+https://github.com/bekhruzmd/hum
+
+Inspect the source at the release tag I plan to install, its dependencies, build and
+release workflows, entitlements, permission requests, network access, file access,
+launch behavior, update mechanism, and bundled extensions. Look for data collection,
+unexpected persistence, credential access, obfuscation, download-and-execute behavior,
+or any mismatch between the published DMG and what the source builds.
+
+Give findings with file paths and specific evidence, ordered by severity. Separate
+confirmed issues from suspicions. State what you could not inspect or verify, including
+whether the downloaded DMG matches this source. Do not call the app safe just because
+you found no issue; explain what additional checks would be needed.
+```
+
+For a stronger check, compare the release tag and published asset digest on GitHub, or build Hum yourself from the tagged source. An AI review is useful guidance, not a replacement for macOS security checks or an independent review.
 
 Hum lives in the **menu bar**, at the top right; it has no Dock icon. macOS asks whether Hum may control Spotify or Music: say yes, that's how it knows what's playing. Everything else it may ask for is optional, and listed in **Settings → General → Permissions**.
 

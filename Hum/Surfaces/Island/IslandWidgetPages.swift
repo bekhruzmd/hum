@@ -66,9 +66,7 @@ struct IslandWeatherPage: View {
                     }
                 }
             } else {
-                IslandWidgetMessage(text: message, button: weather.status == .needsLocation ? "Open Location Settings" : nil) {
-                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")!)
-                }
+                IslandWidgetMessage(text: message, button: weatherButtonTitle, action: weatherAction)
             }
         }
         .onAppear { weather.start() }
@@ -78,8 +76,37 @@ struct IslandWeatherPage: View {
         switch weather.status {
         case .needsLocation: return "Allow Location for Hum, or type a city in Settings → Island."
         case .failed: return "Couldn't get the forecast. It tries again in a few minutes."
+        case .idle: return "Allow Location for a local forecast, or type a city in Settings → Island."
         default: return "Getting the forecast…"
         }
+    }
+
+    private var weatherButtonTitle: String? {
+        switch weather.status {
+        case .idle:
+            return weather.locationAuthorization == .denied || weather.locationAuthorization == .restricted
+                ? "Open Location Settings" : "Allow Location"
+        case .needsLocation: return "Open Location Settings"
+        case .failed: return "Try Again"
+        default: return nil
+        }
+    }
+
+    private var weatherAction: () -> Void {
+        {
+            switch weather.status {
+            case .idle:
+                if weather.locationAuthorization == .denied || weather.locationAuthorization == .restricted {
+                    Self.openLocationSettings()
+                } else { weather.requestLocationAccess() }
+            case .needsLocation: Self.openLocationSettings()
+            default: weather.refresh(force: true)
+            }
+        }
+    }
+
+    private static func openLocationSettings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")!)
     }
 }
 
@@ -111,8 +138,8 @@ struct IslandCalendarPage: View {
             case .denied:
                 IslandWidgetMessage(text: "Allow Hum to see your calendars to show today's events here.",
                                     button: "Open Calendar Settings") { CalendarStore.openPrivacySettings() }
-            case .unknown:
-                IslandWidgetMessage(text: "Asking for calendar access…")
+            case .notAsked:
+                IslandWidgetMessage(text: "Show today's events in the island.", button: "Allow Calendar") { calendar.requestAccess() }
             case .granted:
                 if calendar.events.isEmpty {
                     IslandWidgetMessage(text: "Nothing else on your calendar today.")

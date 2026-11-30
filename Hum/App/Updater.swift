@@ -57,9 +57,12 @@ final class Updater {
                 lastChecked = Date()
                 UserDefaults.standard.set(lastChecked, forKey: "updaterLastChecked")
                 let version = release.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
-                guard Self.isNewer(version, than: Self.currentVersion),
-                      let asset = release.assets.first(where: { $0.name.hasSuffix(".zip") }) else {
+                guard Self.isNewer(version, than: Self.currentVersion) else {
                     status = .upToDate
+                    return
+                }
+                guard let asset = release.assets.first(where: { $0.name == "Hum.dmg" }) else {
+                    status = .failed("This release doesn't include the Hum.dmg installer yet.")
                     return
                 }
                 downloadURL = asset.browser_download_url
@@ -87,11 +90,20 @@ final class Updater {
                 }
                 let work = FileManager.default.temporaryDirectory.appendingPathComponent("HumUpdate-\(UUID().uuidString)")
                 try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
-                let zip = work.appendingPathComponent("Hum.zip")
-                try FileManager.default.moveItem(at: file, to: zip)
-                try await Self.run("/usr/bin/ditto", ["-x", "-k", zip.path, work.path])
-                guard let app = try FileManager.default.contentsOfDirectory(at: work, includingPropertiesForKeys: nil)
-                    .first(where: { $0.pathExtension == "app" }) else { throw UpdateError("The download had no app in it.") }
+                let image = work.appendingPathComponent("Hum.dmg")
+                try FileManager.default.moveItem(at: file, to: image)
+                let mount = work.appendingPathComponent("Mount", isDirectory: true)
+                try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: true)
+                try await Self.run("/usr/bin/hdiutil", ["attach", "-readonly", "-nobrowse", "-mountpoint", mount.path, image.path])
+                let app = work.appendingPathComponent("Hum.app", isDirectory: true)
+                do {
+                    try await Self.run("/usr/bin/ditto", [mount.appendingPathComponent("Hum.app").path, app.path])
+                    try await Self.run("/usr/bin/hdiutil", ["detach", mount.path])
+                } catch {
+                    try? await Self.run("/usr/bin/hdiutil", ["detach", "-force", mount.path])
+                    throw error
+                }
+                guard FileManager.default.fileExists(atPath: app.path) else { throw UpdateError("The download had no app in it.") }
                 // It must be Hum, and its signature must be intact.
                 guard Bundle(url: app)?.bundleIdentifier == Bundle.main.bundleIdentifier else {
                     throw UpdateError("The download isn't Hum.")

@@ -13,10 +13,13 @@ final class SystemLevels {
     private var device = AudioObjectID(kAudioObjectUnknown)
     private var listener: AudioObjectPropertyListenerBlock?
     private var keyMonitor: Any?
+    private var started = false
     private var lastVolume: Double = -1
     private var lastMute = false
 
     func start() {
+        guard !started else { return }
+        started = true
         watchDefaultDevice()
         // Media keys arrive as system-defined events (subtype 8); 2 and 3 are brightness.
         keyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .systemDefined) { [weak self] event in
@@ -31,8 +34,23 @@ final class SystemLevels {
         }
     }
 
+    func stop() {
+        guard started else { return }
+        started = false
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor); self.keyMonitor = nil }
+        if let listener, device != kAudioObjectUnknown {
+            var volume = Self.address(kAudioHardwareServiceDeviceProperty_VirtualMainVolume)
+            AudioObjectRemovePropertyListenerBlock(device, &volume, .main, listener)
+            var mute = Self.address(kAudioDevicePropertyMute)
+            AudioObjectRemovePropertyListenerBlock(device, &mute, .main, listener)
+        }
+        listener = nil
+        device = kAudioObjectUnknown
+    }
+
     /// Re-attach when the output device changes.
     func watchDefaultDevice() {
+        guard started else { return }
         if let listener, device != kAudioObjectUnknown {
             var volume = Self.address(kAudioHardwareServiceDeviceProperty_VirtualMainVolume)
             AudioObjectRemovePropertyListenerBlock(device, &volume, .main, listener)

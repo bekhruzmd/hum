@@ -208,7 +208,7 @@ final class AppEnvironment {
             guard let self else { return }
             // The listening device follows the output; rebuild it on the new one.
             if self.audio.isRunning { self.audio.restart() }
-            self.levels.watchDefaultDevice()
+            if self.settings.islandLevels { self.levels.watchDefaultDevice() }
             if let new {
                 self.island.show(IslandNotice(symbol: new.symbol, title: new.name,
                                               detail: new.isHeadphones ? "Connected" : "Now playing here"))
@@ -236,7 +236,6 @@ final class AppEnvironment {
         idleScreen.start()
         lockScreen.start()
         updater.start()
-        wallpaper.start()
         try? FileManager.default.createDirectory(at: BrowserVideoBridge.folder, withIntermediateDirectories: true)
         levels.onChange = { [weak self] kind, level, muted in
             guard let self, self.settings.islandLevels else { return }
@@ -253,7 +252,12 @@ final class AppEnvironment {
             }
             self.island.show(notice, duration: 1.6)
         }
-        levels.start()
+        observeContinuously(self) { env in
+            if env.settings.islandLevels { env.levels.start() } else { env.levels.stop() }
+        }
+        observeContinuously(self) { env in
+            if env.settings.surfaceMaterial == .refractive { env.wallpaper.start() } else { env.wallpaper.stop() }
+        }
         if !Self.isRunningTests {
             ScreensaverInstaller.updateIfInstalled()
             diary.start()

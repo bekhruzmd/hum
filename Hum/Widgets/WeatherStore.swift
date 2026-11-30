@@ -29,15 +29,18 @@ final class WeatherStore: NSObject, CLLocationManagerDelegate {
     var city: String = UserDefaults.standard.string(forKey: "weatherCity") ?? "" {
         didSet {
             UserDefaults.standard.set(city, forKey: "weatherCity")
-            refresh(force: true)
+            if started { refresh(force: true) }
         }
     }
 
     @ObservationIgnored private let manager = CLLocationManager()
     @ObservationIgnored private var location: CLLocation?
     @ObservationIgnored private var started = false
+    @ObservationIgnored private var locationRequestInFlight = false
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private let geocoder = CLGeocoder()
+
+    var locationAuthorization: CLAuthorizationStatus { manager.authorizationStatus }
 
     static let refreshInterval: TimeInterval = 30 * 60
 
@@ -46,9 +49,33 @@ final class WeatherStore: NSObject, CLLocationManagerDelegate {
         started = true
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyKilometer
-        refresh(force: true)
+        if !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || manager.authorizationStatus == .authorizedAlways {
+            refresh(force: true)
+        } else if manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted {
+            status = .needsLocation
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 10 * 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
+        }
+    }
+
+    /// Requests Location only from a control the user pressed. If access was denied before,
+    /// macOS will not show the prompt again, so the UI should direct them to System Settings.
+    func requestLocationAccess() {
+        start()
+        switch manager.authorizationStatus {
+        case .notDetermined:
+            locationRequestInFlight = true
+            status = .locating
+            manager.requestWhenInUseAuthorization()
+        case .denied, .restricted:
+            locationRequestInFlight = false
+            status = .needsLocation
+        default:
+            locationRequestInFlight = false
+            status = .locating
+            manager.requestLocation()
         }
     }
 
@@ -69,8 +96,7 @@ final class WeatherStore: NSObject, CLLocationManagerDelegate {
         }
         switch manager.authorizationStatus {
         case .notDetermined:
-            status = .locating
-            manager.requestWhenInUseAuthorization()
+            status = .idle
         case .denied, .restricted:
             status = .needsLocation
         default:
@@ -83,11 +109,14 @@ final class WeatherStore: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         MainActor.assumeIsolated {
-            guard city.isEmpty else { return }
+            guard city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
             switch manager.authorizationStatus {
-            case .denied, .restricted: status = .needsLocation
-            case .notDetermined: break
-            default: manager.requestLocation()
+            case .denied, .restricted: locationRequestInFlight = false; status = .needsLocation
+            case .notDetermined: status = .idle
+            default:
+                guard locationRequestInFlight else { return }
+                locationRequestInFlight = false
+                manager.requestLocation()
             }
         }
     }

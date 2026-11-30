@@ -11,9 +11,11 @@ final class WallpaperStore {
     @ObservationIgnored private var url: URL?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var timer: Timer?
+    private var isStarted = false
 
     func start() {
-        guard observers.isEmpty else { return }
+        guard !isStarted else { return }
+        isStarted = true
         reload()
         let workspace = NSWorkspace.shared.notificationCenter
         observers.append(workspace.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -28,16 +30,41 @@ final class WallpaperStore {
         }
     }
 
+    func stop() {
+        guard isStarted else { return }
+        isStarted = false
+        timer?.invalidate()
+        timer = nil
+        for observer in observers { NSWorkspace.shared.notificationCenter.removeObserver(observer); NotificationCenter.default.removeObserver(observer) }
+        observers.removeAll()
+        url = nil
+        image = nil
+    }
+
     func reload() {
+        guard isStarted else { return }
         let screen = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main
         guard let screen, let current = NSWorkspace.shared.desktopImageURL(for: screen) else { image = nil; return }
         guard current != url else { return }
         url = current
+        guard !Self.isInProtectedFolder(current) else { image = nil; return }
         let target = screen.frame.size
         Task.detached(priority: .utility) {
             let loaded = Self.load(current, fitting: target)
-            await MainActor.run { [weak self] in self?.image = loaded }
+            await MainActor.run { [weak self] in
+                guard let self, self.isStarted, self.url == current else { return }
+                self.image = loaded
+            }
         }
+    }
+
+    private nonisolated static func isInProtectedFolder(_ url: URL) -> Bool {
+        let path = url.standardizedFileURL.path
+        let protected = [FileManager.SearchPathDirectory.desktopDirectory,
+                         .documentDirectory, .downloadsDirectory]
+            .flatMap { FileManager.default.urls(for: $0, in: .userDomainMask) }
+            .map { $0.standardizedFileURL.path }
+        return protected.contains { path == $0 || path.hasPrefix($0 + "/") }
     }
 
     /// Decodes a screen-sized copy (wallpapers are often 6K).

@@ -190,7 +190,8 @@ final class SettingsStore {
         islandNotices = defaults.object(forKey: "islandNotices") as? Bool ?? true
         islandPeekDuration = defaults.object(forKey: "islandPeekDuration") as? Double ?? 3
         beatGlowEnabled = defaults.bool(forKey: "beatGlowEnabled")
-        audioReactive = defaults.object(forKey: "audioReactive") as? Bool ?? true
+        // New installs start in lyric-timed mode; system-audio access is opt-in.
+        audioReactive = defaults.object(forKey: "audioReactive") as? Bool ?? false
         lockScreenPlayer = defaults.object(forKey: "lockScreenPlayer") as? Bool ?? true
         safariVideos = defaults.object(forKey: "safariVideos") as? Bool ?? true
         liveScene = LiveScene(rawValue: defaults.string(forKey: "liveScene") ?? "") ?? .kaleidoscope
@@ -200,7 +201,8 @@ final class SettingsStore {
         islandOnMainDisplay = defaults.bool(forKey: "islandOnMainDisplay")
         desktopClock = ClockFace(rawValue: defaults.string(forKey: "desktopClock") ?? "") ?? .none
         lockScreenClock = ClockFace(rawValue: defaults.string(forKey: "lockScreenClock") ?? "") ?? .none
-        islandLevels = defaults.object(forKey: "islandLevels") as? Bool ?? true
+        // Global key monitoring is optional and only starts when enabled.
+        islandLevels = defaults.object(forKey: "islandLevels") as? Bool ?? false
         desktopLyricsCustomColor = defaults.bool(forKey: "desktopLyricsCustomColor")
         desktopLyricsColor = defaults.data(forKey: "desktopLyricsColor").flatMap { try? JSONDecoder().decode(RGB.self, from: $0) }
             ?? RGB(r: 1, g: 0.8, b: 0.4)
