@@ -44,11 +44,7 @@ jobs:
           done
 
       - name: Package
-        run: |
-          mkdir -p dist
-          ditto build/DD/Build/Products/Release/Hum.app dist/Hum.app
-          cp .github/first-time.txt "dist/How to open Hum.txt"
-          hdiutil create -volname Hum -srcfolder dist -ov -format UDZO Hum.dmg
+        run: bash .github/package-dmg.sh
 
       - name: Check the disk image the way a download is opened
         run: |
@@ -56,6 +52,9 @@ jobs:
           hdiutil attach -readonly -nobrowse -mountpoint check/mount Hum.dmg
           trap 'hdiutil detach check/mount' EXIT
           test -d check/mount/Hum.app
+          test -L check/mount/Applications
+          test "$(readlink check/mount/Applications)" = "/Applications"
+          test -f check/mount/.DS_Store
           codesign --verify --deep --strict check/mount/Hum.app
           test "v$(plutil -extract CFBundleShortVersionString raw check/mount/Hum.app/Contents/Info.plist)" = "${{ github.ref_name }}"
 
