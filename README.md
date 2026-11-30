@@ -102,4 +102,4 @@ Contributions are welcome. Feel free to submit issues, propose features, or open
 - **[Liquid Glass Studio](https://github.com/iyinchao/liquid-glass-studio)** by Charles Yin (MIT): the refracting glass is ported from it.
 - **[transitions.dev](https://transitions.dev)** by Jakub Antalik: timings and curves of the Settings transitions.
 
-See [LICENSES.md](LICENSES.md).
+Hum is released under the [MIT License](LICENSE). Third-party credits are in [LICENSES.md](LICENSES.md).
