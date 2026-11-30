@@ -1,0 +1,18 @@
+HOW TO OPEN HUM
+
+1. Drag Hum into your Applications folder.
+
+2. Double-click Hum. macOS says it can't verify it, because Hum isn't signed
+   with a paid Apple developer account. Click Done (not Move to Trash).
+
+3. Open System Settings > Privacy & Security and scroll down to Security.
+   Next to "Hum was blocked", click Open Anyway, and confirm with your password.
+
+You only do this once. Hum lives in the menu bar, at the top right: look for
+the music note. It has no Dock icon.
+
+macOS then asks whether Hum may control Spotify or Music. Say yes: that's how
+it knows what's playing.
+
+It only works with the copy from github.com/bekhruzmd/hum. If you got Hum
+anywhere else, download it again from there.

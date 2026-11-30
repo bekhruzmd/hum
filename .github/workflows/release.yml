@@ -21,19 +21,10 @@ jobs:
           xcodebuild build \
             -scheme Hum \
             -configuration Release \
-            -destination 'platform=macOS' \
+            -destination 'generic/platform=macOS' \
             -derivedDataPath build/DD \
-            CODE_SIGN_IDENTITY=- \
-            CODE_SIGN_STYLE=Manual \
-            DEVELOPMENT_TEAM=
-
-      - name: Build HumSaver (Release)
-        run: |
-          xcodebuild build \
-            -scheme HumSaver \
-            -configuration Release \
-            -destination 'platform=macOS' \
-            -derivedDataPath build/DD \
+            ONLY_ACTIVE_ARCH=NO \
+            ARCHS="arm64 x86_64" \
             CODE_SIGN_IDENTITY=- \
             CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM=
@@ -42,25 +33,34 @@ jobs:
         run: |
           codesign --verify --deep --strict build/DD/Build/Products/Release/Hum.app
           codesign -d --entitlements :- build/DD/Build/Products/Release/Hum.app/Contents/PlugIns/HumSafari.appex | grep -q app-sandbox
-          for bundle in Hum.app Hum.app/Contents/PlugIns/HumSafari.appex Hum.app/Contents/Resources/Hum.saver Hum.saver; do
+          for bundle in Hum.app Hum.app/Contents/PlugIns/HumSafari.appex Hum.app/Contents/Resources/Hum.saver; do
             if codesign -d --entitlements :- "build/DD/Build/Products/Release/$bundle" | grep -q get-task-allow; then
               echo "$bundle still allows debuggers to attach"; exit 1
             fi
           done
+          # Runs on both kinds of Mac.
+          for binary in Hum.app/Contents/MacOS/Hum Hum.app/Contents/Resources/Hum.saver/Contents/MacOS/Hum; do
+            lipo "build/DD/Build/Products/Release/$binary" -verify_arch arm64 x86_64
+          done
 
-      - name: Package Distribution Bundle
+      - name: Package
         run: |
           mkdir -p dist
-          cp -R build/DD/Build/Products/Release/Hum.app dist/
-          cp -R build/DD/Build/Products/Release/Hum.saver dist/
-          cd dist
-          zip -r -y ../Hum-${{ github.ref_name }}.zip Hum.app Hum.saver
-          cd ..
+          ditto build/DD/Build/Products/Release/Hum.app dist/Hum.app
+          cp .github/first-time.txt "dist/How to open Hum.txt"
+          # The name never changes, so the download link in the README always works.
+          cd dist && ditto -c -k --sequesterRsrc . ../Hum.zip
+
+      - name: Check the zip the way a download is opened
+        run: |
+          mkdir check && ditto -x -k Hum.zip check
+          codesign --verify --deep --strict check/Hum.app
+          test "v$(plutil -extract CFBundleShortVersionString raw check/Hum.app/Contents/Info.plist)" = "${{ github.ref_name }}"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: Hum-${{ github.ref_name }}.zip
+          files: Hum.zip
           generate_release_notes: true
           draft: false
           prerelease: false

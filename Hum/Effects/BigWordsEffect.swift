@@ -16,8 +16,11 @@ struct BigWordsEffect: LyricEffect {
                         let home = LyricMotion.place(age / 0.42)
                         let fill = context.fillForLayoutWord(i)
                         let scale: Double = (1.14 - 0.14 * home) * (1 - 0.06 * gone) * (1 + 0.025 * fill)
-                        let soft: CGFloat = size * CGFloat((1 - LyricMotion.settle(age / 0.2)) * 0.09 + gone * 0.08)
-                        let drop: CGFloat = size * CGFloat((1 - home) * 0.1 - gone * 0.5)
+                        let unfocused: Double = 1 - LyricMotion.settle(age / 0.2)
+                        let blur: Double = unfocused * 0.09 + gone * 0.08
+                        let fall: Double = (1 - home) * 0.1 - gone * 0.5
+                        let soft = size * CGFloat(blur)
+                        let drop = size * CGFloat(fall)
                         Text(words[i].text)
                             .font(.system(size: size, weight: .heavy, design: .rounded))
                             .foregroundStyle(LinearGradient(colors: [.primary, ink], startPoint: .init(x: 0.5, y: 1.4 - fill * 1.1),

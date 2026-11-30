@@ -2,90 +2,66 @@
 
 # 🎵 Hum
 
-### Live constellation lyrics and ambient music companion for macOS
+### Your music around the notch, the edges of your screen, the desktop and the lock screen
 
 [![macOS Deployment](https://img.shields.io/badge/macOS-14.0%2B-007AFF?logo=apple&logoColor=white)](https://apple.com/macos)
 [![Swift Version](https://img.shields.io/badge/Swift-5.10%2B-F05138?logo=swift&logoColor=white)](https://swift.org)
-[![License](https://img.shields.io/badge/License-MIT-34C759.svg)](LICENSE)
 
 <br/>
 
-Hum transforms your music listening experience on macOS. As tracks play in Spotify or Apple Music, synchronized lyrics appear as celestial stars forming authentic constellations and dynamic asterisms across your desktop and screensaver.
+Play something in Spotify or Apple Music and Hum brings it to the rest of your Mac: a player around the notch, lyrics that move as they're sung, light around the screen in time with the beat, and a player on the lock screen.
 
 <br/><br/>
 
-<a href="https://github.com/bekhruzmd/hum/releases/latest/download/Hum-v0.1.0.zip">
-  <img src="https://img.shields.io/badge/Download%20Hum%20for%20macOS-v0.1.0-007AFF?style=for-the-badge&logo=apple&logoColor=white" alt="Download Hum for macOS" height="46" />
+<a href="https://github.com/bekhruzmd/hum/releases/latest/download/Hum.zip">
+  <img src="https://img.shields.io/badge/Download%20Hum%20for%20macOS-007AFF?style=for-the-badge&logo=apple&logoColor=white" alt="Download Hum for macOS" height="46" />
 </a>
+
+<a href="https://github.com/bekhruzmd/hum/releases/latest"><img src="https://img.shields.io/github/v/release/bekhruzmd/hum?label=latest&color=34C759" alt="Latest version" /></a>
 
 </div>
 
 ---
 
-## 📦 Installation
+## 📦 Install
 
-### System Requirements
-- macOS 14 Sonoma or macOS 15 Sequoia (or later)
-- Apple Silicon (M1/M2/M3/M4) or Intel Mac
-- Spotify or Apple Music desktop client
+You need a Mac with **macOS 14 or later** and Spotify or Apple Music. Liquid Glass needs macOS 26. Releases after 0.2.1 are built for Intel Macs as well as Apple silicon; 0.2.1 itself is for Apple silicon.
 
----
+1. **[Download Hum.zip](https://github.com/bekhruzmd/hum/releases/latest/download/Hum.zip)** and double-click it.
+2. Drag **Hum** into your **Applications** folder.
+3. Double-click Hum. macOS says it can't verify it. Click **Done**, not Move to Trash.
+4. Open **System Settings → Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to Hum. Confirm with your password.
 
-### 📥 One-Click Download
+Steps 3 and 4 are only for the first time. They're there because Hum isn't signed with a paid Apple developer account, so Apple hasn't checked it. Only do this for the copy from this page.
 
-<a href="https://github.com/bekhruzmd/hum/releases/latest/download/Hum-v0.1.0.zip">
-  <img src="https://img.shields.io/badge/Download%20Hum.zip-(v0.1.0)-007AFF?style=for-the-badge&logo=apple&logoColor=white" alt="Download Hum.zip" height="42" />
-</a>
+Hum lives in the **menu bar**, at the top right; it has no Dock icon. macOS asks whether Hum may control Spotify or Music: say yes, that's how it knows what's playing. Everything else it may ask for is optional, and listed in **Settings → General → Permissions**.
 
-**How to install in 3 simple steps:**
-1. Click the download button above to get **Hum-v0.1.0.zip**.
-2. Double-click the downloaded zip file in your **Downloads** folder to unpack it.
-3. Drag **Hum.app** into your `/Applications` folder, and drag **Hum.saver** into your `~/Library/Screen Savers/` folder.
+**Updates:** Hum checks once a day and installs them for you, in **Settings → General → Updates**. macOS may ask for permissions again after one.
 
-#### Gatekeeper First-Launch Note
+**Screensaver:** optional. Install it in **Settings → Lock Screen**, then pick Hum in System Settings.
 
-Because Hum is an independent community build distributed outside the Mac App Store, macOS displays a developer verification prompt on initial launch. You can permit the application using either of the following steps:
+**Uninstall:** quit Hum from the menu bar, then put Hum in the Trash. Its data is in `~/Library/Application Support/Hum`, and the screensaver, if you installed it, in `~/Library/Screen Savers`.
 
-* **Terminal Command:**
-  ```bash
-  xattr -dr com.apple.quarantine "/Applications/Hum.app"
-  ```
-* **System Settings:**
-  Navigate to **System Settings > Privacy & Security**, scroll down to the security section, and click **Open Anyway**.
+### If something doesn't work
+
+- **Nothing happens when I open it.** Look for the music note in the menu bar. On a Mac with a notch and many icons it can be hidden behind the notch.
+- **There's no Open Anyway button.** Double-click Hum once first; the button appears for about an hour after that.
+- **It doesn't see my music.** System Settings → Privacy & Security → Automation → Hum, and turn on your player.
+- **The light doesn't follow the beat.** System Settings → Privacy & Security → Screen & System Audio Recording, and turn on Hum under System Audio Recording Only.
 
 ---
 
-### Screensaver Setup
+## 💡 What it does
 
-1. Place `Hum.saver` into `~/Library/Screen Savers/`.
-2. Open **System Settings > Screen Saver** and choose **Hum**.
-3. While Hum runs in the background, the screensaver reads playback updates directly and renders full-screen constellation lyrics with Metal refraction shaders.
+- **Island:** a player around the notch (or floating), with lyrics, weather, calendar, timer, notes, tasks and a file tray.
+- **Lyrics:** fourteen moving styles, in a window, on the desktop, over the lock screen and in the screensaver.
+- **Beat Glow:** light around the screen that follows the music. Hum only measures loudness; nothing is recorded.
+- **Lock screen:** the record, the cover and the lyrics while your Mac is locked.
+- **Desktop and screensaver:** live scenes drawn from the album.
 
----
+### Privacy
 
-## 💡 How It Works
-
-- **Live Lyric Streaming**: Queries synchronized word-by-word and line-by-line lyric data across international music catalogs via community APIs.
-- **Constellation Mapping**: Dynamically maps lyric words to real constellations (such as Ursa Major, Orion, and Cassiopeia) and procedural asterisms (including Aurora, Solaris, and Nebula).
-- **Directional Advancement**: Word coordinates strictly advance from left to right with natural ascents and descents across the display width.
-- **Ambient Metal Effects**: Renders fluid refraction shaders and edge glow sampled from album artwork palettes.
-
----
-
-## 🗺️ Project Roadmap
-
-- [x] Word-by-word synchronized lyric rendering
-- [x] Multilingual lyric search supporting international catalogs
-- [x] Catalog of authentic astronomical constellations with canonical asterism links
-- [x] Procedural celestial asterism generator
-- [x] Monotonic forward advancement mechanics
-- [x] Native ScreenSaver bundle powered by Metal shaders
-- [x] Dynamic display-edge glow visualizer
-- [x] Native macOS Settings window (General, Lyrics, Desktop, Idle Sounds)
-- [x] Continuous Integration build and test pipeline
-- [ ] User-customizable constellation pattern designer
-- [ ] Live desktop wallpaper rendering mode
-- [ ] Offline LRC file importer
+No accounts and no analytics. To find lyrics, Hum sends the song's title, artist and length to LRCLIB, and to NetEase Cloud Music (servers in China) unless you turn that off in Settings → Lyrics. Weather, if you use it, sends an approximate location to MET Norway. Updates are checked on GitHub.
 
 ---
 
@@ -123,9 +99,7 @@ Contributions are welcome. Feel free to submit issues, propose features, or open
 - **[LRCLIB](https://lrclib.net)**: Community-driven synchronized lyrics database.
 - **[NetEase Music](https://music.163.com)**: Comprehensive synchronized lyric resources for international tracks.
 - **SwiftUI & Metal**: Apple frameworks powering native interface components and shader rendering.
+- **[Liquid Glass Studio](https://github.com/iyinchao/liquid-glass-studio)** by Charles Yin (MIT): the refracting glass is ported from it.
+- **[transitions.dev](https://transitions.dev)** by Jakub Antalik: timings and curves of the Settings transitions.
 
----
-
-## 📜 License
-
-This project is distributed under the terms of the [MIT License](LICENSE).
+See [LICENSES.md](LICENSES.md).

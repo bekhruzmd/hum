@@ -13,23 +13,37 @@ struct TypewriterEffect: LyricEffect {
             // The hidden tail keeps its space, so wrapping never jumps as letters appear.
             let font = Font.system(size: context.fontSize, weight: .medium, design: .monospaced)
             let fresh = max(0, whole - 3)
-            (Text(String(text[0..<fresh])).foregroundStyle(.primary)
-                + (fresh..<whole).reduce(Text("")) { result, i in
-                    result + Text(String(text[i])).foregroundStyle(ink.opacity(0.55 + 0.15 * Double(whole - i)))
-                }
-                + Text(whole < text.count ? String(text[whole...]) : "").foregroundStyle(.clear))
+            let tail: String = whole < text.count ? String(text[whole...]) : ""
+            let afterCaret: String = whole + 1 < text.count ? String(text[(whole + 1)...]) : ""
+            let block: String = whole < text.count ? caret(text[whole]) : ""
+            line(text, fresh: fresh, upTo: whole, tail: tail, ink: ink)
                 .font(font)
                 .multilineTextAlignment(context.alignment.textAlignment)
                 .overlay {
                     // Same text, invisible but for the caret's own cell, so it sits exactly in the line.
-                    (Text(String(text[0..<whole])).foregroundStyle(.clear)
-                        + Text(whole < text.count ? caret(text[whole]) : "").foregroundStyle(ink.opacity(blink))
-                        + Text(whole + 1 < text.count ? String(text[(whole + 1)...]) : "").foregroundStyle(.clear))
+                    caretLine(String(text[0..<whole]), block, afterCaret, ink.opacity(blink))
                         .font(font)
                         .multilineTextAlignment(context.alignment.textAlignment)
                 }
                 .frame(maxWidth: .infinity, alignment: context.alignment.frameAlignment)
         }
+    }
+
+    /// What's typed, its newest letters still bright, and the rest unseen.
+    private func line(_ text: [Character], fresh: Int, upTo whole: Int, tail: String, ink: Color) -> Text {
+        var result = Text(String(text[0..<fresh])).foregroundStyle(.primary)
+        for index in fresh..<whole {
+            let brightness: Double = 0.55 + 0.15 * Double(whole - index)
+            result = result + Text(String(text[index])).foregroundStyle(ink.opacity(brightness))
+        }
+        return result + Text(tail).foregroundStyle(.clear)
+    }
+
+    private func caretLine(_ before: String, _ block: String, _ after: String, _ color: Color) -> Text {
+        let hidden = Text(before).foregroundStyle(.clear)
+        let shown = Text(block).foregroundStyle(color)
+        let rest = Text(after).foregroundStyle(.clear)
+        return hidden + shown + rest
     }
 
     /// A block as wide as one cell; at a space it stays a space wide, so the line breaks don't move.
