@@ -1229,7 +1229,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MARKETING_VERSION = 0.2.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.yourname.hum.safari;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yourname.hum.dev.safari;
 				PRODUCT_NAME = HumSafari;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -1268,7 +1268,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 0.2.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.yourname.hum;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yourname.hum.dev;
 				PRODUCT_NAME = Hum;
 				SDKROOT = macosx;
 			};

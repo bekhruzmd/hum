@@ -34,8 +34,12 @@ struct SettingsView: View {
                     .id(selection)
                     .transition(SettingsMotion.page(forward: forward, reduceMotion: reduceMotion))
             }
+            // Exactly the room beside the sidebar: a page a point too wide (type measures differently
+            // between versions of macOS) must not push the window wider.
+            .frame(width: Self.size.width - Self.sidebarWidth - 0.75)
             .clipped()
         }
+        .frame(minWidth: 0, maxWidth: .infinity)
         .background(SettingsBackdrop(theme: theme))
         .environment(\.colorScheme, theme.scheme)
         .background(SettingsWindowLook(isLight: theme.isLight))

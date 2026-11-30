@@ -284,9 +284,9 @@ struct ChoiceRow<Value: Hashable>: View {
     }
 
     var body: some View {
-        HStack(spacing: 14) {
-            Text(title).opacity(isEnabled ? 1 : 0.45)
-            Spacer(minLength: 8)
+        HStack(spacing: 8) {
+            Text(title).lineLimit(1).minimumScaleFactor(0.85).opacity(isEnabled ? 1 : 0.45)
+            Spacer(minLength: 4)
             HStack(spacing: 2) {
                 ForEach(options, id: \.value) { option in
                     let selected = option.value == selection

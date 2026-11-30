@@ -57,7 +57,7 @@ struct GeneralSettingsTab: View {
                         Text("Hum in Safari")
                         Spacer()
                         Button("Turn On in Safari") {
-                            SFSafariApplication.showPreferencesForExtension(withIdentifier: "com.yourname.hum.safari") { _ in }
+                            SFSafariApplication.showPreferencesForExtension(withIdentifier: (Bundle.main.bundleIdentifier ?? "com.yourname.hum") + ".safari") { _ in }
                         }
                     }
                     DisclosureGroup("How to set it up") {
