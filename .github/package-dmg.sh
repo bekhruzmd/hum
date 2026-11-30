@@ -13,7 +13,7 @@ ditto build/DD/Build/Products/Release/Hum.app "$stage_dir/Hum.app"
 ln -s /Applications "$stage_dir/Applications"
 swift .github/dmg-background.swift "$stage_dir/.background/install.png"
 
-hdiutil create -size 1g -fs HFS+ -volname "$volume_name" -format UDRW "$image_rw"
+hdiutil create -size 1g -fs HFS+ -volname "$volume_name" -type UDIF "$image_rw"
 hdiutil attach -readwrite -nobrowse -mountpoint "$mount_dir" "$image_rw"
 mounted=1
 cleanup() {
