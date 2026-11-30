@@ -147,6 +147,7 @@ struct IslandView: View {
                 enabled: environment.settings.surfaceMaterial.resolved(reduceTransparency: reduceTransparency) == .liquidGlass
                     && !(open && usesWallpaperGlass && environment.wallpaper.image != nil),
                 open: open,
+                notchHeight: geometry.hasNotch ? geometry.notchHeight : 0,
                 shape: shape(open: open, geometry: geometry),
                 appearance: environment.settings.glassAppearance
             ))
@@ -280,6 +281,7 @@ struct IslandView: View {
 private struct IslandGlass: ViewModifier {
     let enabled: Bool
     let open: Bool
+    let notchHeight: CGFloat
     let shape: AnyShape
     let appearance: GlassAppearance
     @Environment(\.colorSchemeContrast) private var contrast
@@ -290,6 +292,20 @@ private struct IslandGlass: ViewModifier {
             let glass = (appearance.clear && contrast != .increased ? Glass.clear : Glass.regular)
                 .tint(strength > 0 ? appearance.tint.color.opacity(strength) : nil)
             content.glassEffect(open ? glass : .identity, in: shape)
+                .overlay(alignment: .top) {
+                    if open && notchHeight > 0 {
+                        // Cover the system's reflective top rim where glass meets the camera housing.
+                        LinearGradient(stops: [
+                            .init(color: .black, location: 0),
+                            .init(color: .black, location: notchHeight / (notchHeight + 12)),
+                            .init(color: .clear, location: 1)
+                        ], startPoint: .top, endPoint: .bottom)
+                        .frame(height: notchHeight + 12)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .mask(shape)
+                        .allowsHitTesting(false)
+                    }
+                }
                 .background(shape.fill(.black.opacity(open ? appearance.backdropOpacity : 0)))
         } else {
             content

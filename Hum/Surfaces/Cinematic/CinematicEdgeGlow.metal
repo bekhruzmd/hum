@@ -130,17 +130,30 @@ static half4 edgeLight(float2 position, float2 size, float4 camera, float4 conto
         // Line: one thin stretch of light running counter-clockwise; the rest of the edge is dark.
         // line: where its front is, how much of the edge it covers, how thick it is (LineMotion).
         float width = 3.6 * clamp(look.z, 0.3, 3.0) * line.z;
-        if (visible <= 0.0 || inward > width * 2.5) return half4(0);
+        float haloReach = width * (1.5 + 2.0 * clamp(bloomSpread, 0.0, 2.5));
+        if (visible <= 0.0 || inward > haloReach * 7.0) return half4(0);
         bool wraps = camera.z > 0 && camera.w > 0 && contour.w < 0.5;
         float behind = fract(edgeTravel(position, size, camera, wraps) - line.x);
         float extent = max(line.y, 0.01);
-        float shape = smoothstep(0.0, 0.03, behind) * (1.0 - smoothstep(extent * 0.72, extent, behind));
-        float strip = exp(-pow(inward / (width * (0.55 + 0.45 * shape)), 2.0));
+        float tip = min(0.1, extent * 0.3);
+        float shape = pow(smoothstep(0.0, tip, behind) * (1.0 - smoothstep(extent - tip, extent, behind)), 0.7);
+        if (shape <= 0.0) return half4(0);
+        float turn = edgeTravel(position, size, camera, wraps) * 2.0 * M_PI_F;
+        float swell = 0.5 * sin(turn * 3.0 + time * 2.3)
+                    + 0.3 * sin(turn * 7.0 - time * 3.4 + 1.3)
+                    + 0.2 * sin(turn * 13.0 + time * 5.1 + 4.0);
+        float ribbon = width * shape * (0.62 + 0.5 * swell);
+        float strip = 1.0 - smoothstep(max(0.0, ribbon - 0.9), ribbon + 0.9, inward);
+        float outside = max(0.0, inward - ribbon);
+        float halo = (0.5 * exp(-outside / max(0.2, haloReach * 0.22))
+                    + 0.2 * exp(-outside / max(0.2, haloReach)))
+                    * min(1.0, shape * 1.4) * min(1.0, bloomSpread);
         float strength = min(1.0, 0.45 + 0.4 * boost);
         half3 base = look.w > 0.5 ? humHue(behind + time * 0.04) : half3(glowColor.rgb);
         // A little cooler in front, a little warmer behind.
         base = clamp(base * mix(half3(0.94, 0.93, 1.12), half3(1.08, 0.96, 0.86), half(min(1.0, behind / extent))), 0.0h, 1.0h);
-        half lit = half(strip * shape * strength * visible);
+        base = mix(base, half3(1.0h), half(strip * 0.2));
+        half lit = half(min(1.0, strip * 0.96 + halo) * strength * visible);
         return half4(base * lit, lit);
     }
 

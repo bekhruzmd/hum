@@ -192,7 +192,8 @@ final class EdgeLightRenderer {
         }
         // Matches how far the shader lets the line reach, plus a point.
         // A rounded corner's edge lies inside the screen's: 0.3 of its radius in, at its deepest.
-        let reach = 3.6 * 2.5 * min(3, max(0.3, appearance.thickness)) * width * max(0.2, contour.scale) + 1
+        let reach = 3.6 * (1.5 + 2 * min(2.5, max(0, appearance.bloom))) * 7
+            * min(3, max(0.3, appearance.thickness)) * width * max(0.2, contour.scale) + 1
             + 0.3 * max(contour.topRadius, contour.bottomRadius)
         guard appearance.style == .line, reach * 2 < size.width, reach * 2 < size.height else {
             return [CGRect(origin: .zero, size: size)]
