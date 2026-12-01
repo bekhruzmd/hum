@@ -76,17 +76,24 @@ final class IslandPanelGeometryTests: XCTestCase {
                 var appearance = GlowAppearance()
                 appearance.style = style
                 appearance.thickness = thickness
-                let rects = EdgeLightRenderer.lit(contour, appearance: appearance)
-                for (i, a) in rects.enumerated() {
-                    for b in rects[(i + 1)...] {
-                        let shared = a.intersection(b)
-                        XCTAssertTrue(shared.isNull || shared.width * shared.height < 1e-6, "\(a) overlaps \(b)")
+                let times = style == .line ? Array(stride(from: 0.2, through: 12, by: 2.3)) : [0.2, 1.1, 2.4]
+                for time in times {
+                    let frame = EdgeLightFrame(contour: contour, time: time, intensity: 1, color: RGB(r: 1, g: 0.5, b: 0.6), appearance: appearance, pulse: 0.5, line: .gliding(time: time, speed: 1, pulse: min(1, time / 2.4)))
+                    let rects = EdgeLightRenderer.lit(contour, appearance: appearance, line: frame.line)
+                    for (i, a) in rects.enumerated() {
+                        for b in rects[(i + 1)...] {
+                            let shared = a.intersection(b)
+                            XCTAssertTrue(shared.isNull || shared.width * shared.height < 1e-6, "\(a) overlaps \(b)")
+                        }
                     }
-                }
-                if style == .line { XCTAssertLessThan(rects.reduce(0) { $0 + $1.width * $1.height }, size.width * size.height * 0.25) }
-                for time in [0.2, 1.1, 2.4] {
-                    let frame = EdgeLightFrame(contour: contour, time: time, intensity: 1, color: RGB(r: 1, g: 0.5, b: 0.6), appearance: appearance, pulse: 0.5, line: .gliding(time: time, speed: 1, pulse: time / 2.4))
                     let pieces = try pixels(renderer, frame, nil), whole = try pixels(renderer, frame, CGRect(origin: .zero, size: size))
+                    if style == .line {
+                        // Pixels drawn, against those that end up lit.
+                        let drawn = rects.reduce(0) { $0 + $1.width * $1.height }
+                        let lit = Double(stride(from: 3, to: whole.count, by: 4).reduce(0) { $0 + (whole[$1] > 0 ? 1 : 0) })
+                        XCTAssertLessThan(drawn, size.width * size.height * 0.5)
+                        XCTAssertLessThan(drawn, lit * 1.5 + size.width * size.height * 0.1)
+                    }
                     XCTAssertTrue(whole.contains { $0 > 60 }, "something is lit")
                     let worst = zip(pieces, whole).reduce(0) { max($0, abs(Int($1.0) - Int($1.1))) }
                     XCTAssertLessThanOrEqual(worst, 1)

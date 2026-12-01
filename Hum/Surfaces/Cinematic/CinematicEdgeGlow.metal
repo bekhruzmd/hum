@@ -131,7 +131,8 @@ static half4 edgeLight(float2 position, float2 size, float4 camera, float4 conto
         // line: where its front is, how much of the edge it covers, how thick it is (LineMotion).
         float width = 3.6 * clamp(look.z, 0.3, 3.0) * line.z;
         float haloReach = width * (1.5 + 2.0 * clamp(bloomSpread, 0.0, 2.5));
-        if (visible <= 0.0 || inward > haloReach * 7.0) return half4(0);
+        // Past this the halo is under half of one brightness step.
+        if (visible <= 0.0 || inward > haloReach * 5.5) return half4(0);
         bool wraps = camera.z > 0 && camera.w > 0 && contour.w < 0.5;
         float behind = fract(edgeTravel(position, size, camera, wraps) - line.x);
         float extent = max(line.y, 0.01);

@@ -159,7 +159,7 @@ final class EdgeLightRenderer {
             intensity: Float(CinematicGlow.clamped(frame.intensity)),
             pulse: Float(min(1, max(0, frame.pulse * appearance.response))),
             bloom: Float(min(2.5, max(0, appearance.bloom))))
-        let rects = (pieces ?? Self.lit(contour, appearance: appearance, width: frame.line.width)).map {
+        let rects = (pieces ?? Self.lit(contour, appearance: appearance, line: frame.line)).map {
             SIMD4<Float>(Float($0.minX), Float($0.minY), Float($0.width), Float($0.height))
         }
         if !rects.isEmpty {
@@ -174,7 +174,7 @@ final class EdgeLightRenderer {
 
     /// The parts of the screen that can be lit, without overlaps. The line hugs the edge and the
     /// island; the other styles have a halo that can reach anywhere.
-    nonisolated static func lit(_ contour: DisplayEdgeContour, appearance: GlowAppearance, width: Double = 1) -> [CGRect] {
+    nonisolated static func lit(_ contour: DisplayEdgeContour, appearance: GlowAppearance, line: LineLight = LineLight()) -> [CGRect] {
         let size = contour.size
         guard size.width > 0, size.height > 0 else { return [] }
         let unit = max(0.2, contour.scale), thick = min(3, max(0.3, appearance.thickness))
@@ -192,26 +192,107 @@ final class EdgeLightRenderer {
         }
         // Matches how far the shader lets the line reach, plus a point.
         // A rounded corner's edge lies inside the screen's: 0.3 of its radius in, at its deepest.
-        let reach = 3.6 * (1.5 + 2 * min(2.5, max(0, appearance.bloom))) * 7
-            * min(3, max(0.3, appearance.thickness)) * width * max(0.2, contour.scale) + 1
+        let reach = 3.6 * (1.5 + 2 * min(2.5, max(0, appearance.bloom))) * 5.5 * thick * line.width * unit + 1
             + 0.3 * max(contour.topRadius, contour.bottomRadius)
-        guard appearance.style == .line, reach * 2 < size.width, reach * 2 < size.height else {
-            return [CGRect(origin: .zero, size: size)]
+        let whole = [CGRect(origin: .zero, size: size)]
+        guard appearance.style == .line, reach * 2 < size.width, reach * 2 < size.height else { return whole }
+        let rects = LineTiles(contour: contour, line: line, reach: reach).rects
+        // As many as fit in what Metal takes directly.
+        return rects.count <= 255 ? rects : whole
+    }
+}
+
+/// The parts of the screen the line is on now, as tiles merged along each row. Only the stretch
+/// between its tail and its front is lit; the rest of the edge stays untouched.
+private struct LineTiles {
+    let contour: DisplayEdgeContour
+    let line: LineLight
+    let reach: Double
+    private static let tile = 24.0
+    /// How much further along the edge to draw than the line covers, for what's between samples.
+    private static let margin = 0.02
+
+    var rects: [CGRect] {
+        let size = contour.size
+        var rects: [CGRect] = []
+        var y = 0.0
+        while y < size.height {
+            let height = min(Self.tile, size.height - y)
+            var x = 0.0, start: Double?
+            while x < size.width {
+                let width = min(Self.tile, size.width - x)
+                if isLit(CGRect(x: x, y: y, width: width, height: height)) {
+                    if start == nil { start = x }
+                } else if let from = start {
+                    rects.append(CGRect(x: from, y: y, width: x - from, height: height))
+                    start = nil
+                }
+                x += Self.tile
+            }
+            if let from = start { rects.append(CGRect(x: from, y: y, width: size.width - from, height: height)) }
+            y += Self.tile
         }
-        var rects = [
-            CGRect(x: 0, y: reach, width: reach, height: size.height - 2 * reach),
-            CGRect(x: size.width - reach, y: reach, width: reach, height: size.height - 2 * reach),
-            CGRect(x: 0, y: size.height - reach, width: size.width, height: reach)
-        ]
-        let camera = contour.camera
-        guard camera.width > 0, camera.height > 0 else {
-            return rects + [CGRect(x: 0, y: 0, width: size.width, height: reach)]
-        }
-        let left = min(size.width - reach, max(reach, camera.minX - reach)), right = max(left, min(size.width - reach, camera.maxX + reach))
-        let bottom = min(size.height - reach, max(reach, camera.maxY + reach))
-        rects += [CGRect(x: 0, y: 0, width: left, height: reach),
-                  CGRect(x: right, y: 0, width: size.width - right, height: reach),
-                  CGRect(x: left, y: 0, width: right - left, height: bottom)]
         return rects
+    }
+
+    private var hasIsland: Bool { contour.camera.width > 0 && contour.camera.height > 0 }
+
+    private func isLit(_ tile: CGRect) -> Bool {
+        let size = contour.size, island = contour.camera
+        let acrossScreen = min(tile.minX, size.width - tile.maxX)
+        var nearest = min(acrossScreen, tile.minY, size.height - tile.maxY)
+        if hasIsland {
+            let inset = max(contour.cameraShoulder, contour.cameraRadius) + 2
+            if tile.minX > island.minX + inset, tile.maxX < island.maxX - inset,
+               tile.maxY < island.maxY - inset, tile.minY >= island.minY + (contour.isPill ? inset : 0) { return false }
+            let dx = max(0, island.minX - tile.maxX, tile.minX - island.maxX)
+            let dy = max(0, island.minY - tile.maxY, tile.minY - island.maxY)
+            nearest = min(nearest, hypot(dx, dy))
+        }
+        guard nearest <= reach else { return false }
+        let extent = max(0.01, line.length), margin = Self.margin
+        guard extent + 2 * margin < 1 else { return true }
+        for row in 0...2 {
+            for column in 0...2 {
+                let point = CGPoint(x: tile.minX + tile.width * Double(column) / 2, y: tile.minY + tile.height * Double(row) / 2)
+                let past = travel(point) - line.lead + margin
+                if past - past.rounded(.down) <= extent + 2 * margin { return true }
+            }
+        }
+        return false
+    }
+
+    /// The shader's `edgeTravel`.
+    private func travel(_ p: CGPoint) -> Double {
+        let size = contour.size, island = contour.camera
+        let wraps = hasIsland && !contour.isPill
+        let walls: Double = wraps ? 2 * island.height : 0
+        let whole: Double = max(1, 2 * (size.width + size.height) + walls)
+        let d: Double = min(min(p.x, size.width - p.x), min(p.y, size.height - p.y))
+        func part(_ value: Double, of total: Double) -> Double { min(1, max(0, value / max(total, 0.001))) }
+        if wraps {
+            let qx = min(island.maxX, max(island.minX, p.x)), qy = min(island.maxY, max(island.minY, p.y))
+            let apart = hypot(p.x - qx, p.y - qy)
+            if apart < d {
+                let down = part(qy - apart, of: island.maxY - apart) * island.maxY
+                if qx <= island.minX { return (island.minX + down) / whole }
+                if qx >= island.maxX {
+                    let climbed: Double = island.maxY - down
+                    return (island.minX + island.height + island.width + climbed) / whole
+                }
+                return (island.minX + island.height + qx - island.minX) / whole
+            }
+        }
+        let alongX = part(p.x - d, of: size.width - 2 * d) * size.width
+        let alongY = part(p.y - d, of: size.height - 2 * d) * size.height
+        if p.y <= d {
+            guard wraps else { return alongX / whole }
+            if p.x < island.midX { return part(p.x - d, of: island.minX - 2 * d) * island.minX / whole }
+            let room: Double = size.width - island.maxX
+            return (island.maxX + walls + part(p.x - island.maxX - d, of: room - 2 * d) * room) / whole
+        }
+        if size.width - p.x <= d { return (size.width + walls + alongY) / whole }
+        if size.height - p.y <= d { return (size.width + walls + size.height + size.width - alongX) / whole }
+        return (2 * size.width + walls + size.height + size.height - alongY) / whole
     }
 }
