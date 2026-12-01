@@ -115,12 +115,18 @@ final class AppEnvironment {
         }
     }
 
+    /// The edge light is the one thing that keeps moving to the music while locked.
+    private var lightsLockScreen: Bool {
+        renderGate.isScreenLocked && !renderGate.areScreensAsleep && LockScreenController.isSupported
+            && settings.lockScreenPlayer && settings.beatGlowEnabled && settings.glowOnLockScreen
+    }
+
     /// Listens only while something that reacts to it is on screen and music plays.
     private func updateAudioTap() {
         let settings = settings
-        let wanted = settings.audioReactive && nowPlaying.isPlaying && renderGate.canAnimate
+        let wanted = settings.audioReactive && nowPlaying.isPlaying && (lightsLockScreen || renderGate.canAnimate
             && (settings.beatGlowEnabled || settings.desktopMode == .cinematic || settings.desktopMode == .live
-                || settings.lyricEffect == .waveform)
+                || settings.lyricEffect == .waveform))
         if wanted { audio.start() } else if audio.isRunning { audio.stop() }
     }
 

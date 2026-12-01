@@ -95,7 +95,8 @@ final class LockScreenController {
         let window = self.window ?? makeWindow()
         self.window = window
         place(window)
-        for each in [backdrop, window] {
+        // The light goes last: over the album and lyrics, which fill the screen.
+        for each in [window, backdrop] {
             each.orderFrontRegardless()
             let moved = skyLight.show(each)
             // No song details: only whether it worked.
@@ -106,6 +107,7 @@ final class LockScreenController {
     private func makeBackdrop() -> NSWindow {
         let window = LockScreenPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         configure(window)
+        window.level = .init(rawValue: NSWindow.Level.screenSaver.rawValue + 2)
         window.ignoresMouseEvents = true
         let hosting = InteractiveHostingView(rootView: LockScreenBackdrop(environment: environment, model: model))
         window.host(hosting)
@@ -183,7 +185,7 @@ private final class LockScreenPanel: NSPanel {
     @objc(_hasActiveAppearance) func drawsAsActive() -> Bool { true }
 }
 
-/// Behind the player: the edge light, dark around the user picture and password field.
+/// Over everything, letting clicks through: the edge light, dark around the user picture and password field.
 struct LockScreenBackdrop: View {
     let environment: AppEnvironment
     let model: LockScreenModel

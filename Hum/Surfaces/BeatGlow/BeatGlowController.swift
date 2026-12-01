@@ -1,4 +1,5 @@
 import AppKit
+import os
 import SwiftUI
 
 /// Beat Glow: a line of light around every display's edge while music plays, flaring on each
@@ -139,6 +140,8 @@ struct BeatGlowView: View {
                 // Moving, it reads everything anew for each frame. Still, it follows what's read here.
                 let _ = animate ? nil : frame(Date())
                 EdgeLight(animates: animate, frame: frame)
+            } else if whileLocked {
+                LockedGlowClock(animates: animate, frame: frame)
             } else {
                 TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animate)) { timeline in
                     let now = frame(timeline.date)
@@ -149,6 +152,30 @@ struct BeatGlowView: View {
         }
         .glowPlacement(placement)
         .ignoresSafeArea()
+    }
+}
+
+/// The light over the lock screen. macOS may count windows up there as covered, which stops
+/// display-linked animation, so this one keeps its own time.
+private struct LockedGlowClock: View {
+    let animates: Bool
+    let frame: @MainActor (Date) -> EdgeLightFrame
+    @State private var date = Date()
+    private static let log = Logger(subsystem: "com.yourname.hum", category: "lockscreen")
+
+    var body: some View {
+        let now = frame(date)
+        DisplayEdgeGlow(contour: now.contour, time: now.time, intensity: now.intensity, color: now.color,
+                        appearance: now.appearance, pulse: now.pulse, line: now.line)
+            .task(id: animates) {
+                var frames = 0
+                while animates, !Task.isCancelled {
+                    date = Date()
+                    frames += 1
+                    if frames == 60 { Self.log.notice("edge light is moving") }
+                    try? await Task.sleep(for: .milliseconds(33))
+                }
+            }
     }
 }
 
