@@ -24,23 +24,15 @@ struct ConstellationEffect: LyricEffect {
                         .tag(index)
                 }
                 if let current {
-                    ZStack {
-                        Text(words[current].text)
-                            .foregroundStyle(.primary)
-                        Text(words[current].text)
-                            .foregroundStyle(ink.opacity(0.55))
-                    }
-                    .font(.system(size: context.fontSize * 0.92, weight: .heavy, design: .rounded))
-                    .tag(ConstellationRenderer.bigWordTag)
+                    Text(words[current].text)
+                        .font(.system(size: context.fontSize * 0.96, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.primary)
+                        .tag(ConstellationRenderer.bigWordTag)
                     if current > 0 {
-                        ZStack {
-                            Text(words[current - 1].text)
-                                .foregroundStyle(.primary)
-                            Text(words[current - 1].text)
-                                .foregroundStyle(ink.opacity(0.55))
-                        }
-                        .font(.system(size: context.fontSize * 0.92, weight: .heavy, design: .rounded))
-                        .tag(ConstellationRenderer.lastWordTag)
+                        Text(words[current - 1].text)
+                            .font(.system(size: context.fontSize * 0.96, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.primary)
+                            .tag(ConstellationRenderer.lastWordTag)
                     }
                 }
             }
@@ -219,8 +211,8 @@ struct ConstellationLayout {
         "Sirius", "Andromeda", "Draco", "Centaurus", "Polaris"
     ]
 
-    /// Procedurally generates a freestyle cosmic constellation with forward-advancing movement,
-    /// dynamic ascents/descents, and authentic asterism cross-links.
+    /// Procedurally generates a 2D freestyle constellation that weaves up, down, left, and right
+    /// into a compact star web with triangulation cross-links.
     static func generateFreestyle(count: Int, seed: UInt64, rng: inout SeededRandom) -> (name: String, points: [CGPoint], links: [[Int]]) {
         let nameIdx = Int((seed / 3) % UInt64(freestyleNames.count))
         let name = freestyleNames[nameIdx]
@@ -229,99 +221,63 @@ struct ConstellationLayout {
             return (name, [CGPoint(x: 0.5, y: 0.5)], [[]])
         }
 
-        // Monotonically increasing X coordinates strictly advancing forward across [0.06, 0.94]
-        var rawX: [CGFloat] = []
-        let step = 0.88 / CGFloat(count - 1)
-        var currentX: CGFloat = 0.06
-        for i in 0..<count {
-            if i == 0 {
-                rawX.append(0.06)
-            } else if i == count - 1 {
-                rawX.append(0.94)
-            } else {
-                let jitter = CGFloat(rng.next(in: -0.20...0.20)) * step * 0.4
-                currentX = max(currentX + step * 0.35, 0.06 + CGFloat(i) * step + jitter)
-                rawX.append(currentX)
-            }
-        }
-
-        // Diverse up, down, back-up, back-down archetypes: double waves, multi-peaks, valleys, cascades
-        let archetype = Int(rng.next(in: 0...4.99))
-        var rawY: [CGFloat] = []
-
-        switch archetype {
-        case 0:
-            // Multi-turn wave (up, down, back-up, back-down)
-            let cycles = Double(rng.next(in: 1.4...2.4))
-            let phase = Double(rng.next(in: 0...6.28))
-            let amp = CGFloat(rng.next(in: 0.28...0.38))
-            for i in 0..<count {
-                let t = Double(i) / Double(count - 1)
-                let y = 0.5 + amp * CGFloat(sin(t * cycles * 2 * .pi + phase))
-                rawY.append(max(0.12, min(0.88, y)))
-            }
-        case 1:
-            // Double arch / M-or-W bounce (up, down, back-up, back-down)
-            let invert: CGFloat = rng.next(in: 0...1) > 0.5 ? -1 : 1
-            let amp = CGFloat(rng.next(in: 0.26...0.36)) * invert
-            for i in 0..<count {
-                let t = CGFloat(i) / CGFloat(count - 1)
-                let wave = sin(t * .pi * 2.5) * amp
-                let y = 0.5 + wave
-                rawY.append(max(0.12, min(0.88, y)))
-            }
-        case 2:
-            // Ridge & Valley (alternating ascents and descents with organic variation)
-            let base = CGFloat(rng.next(in: 0.46...0.54))
-            let height = CGFloat(rng.next(in: 0.22...0.36))
-            for i in 0..<count {
-                let sign: CGFloat = (i % 2 == 0) ? -1 : 1
-                let noise = CGFloat(rng.next(in: -0.09...0.09))
-                let y = base + sign * height + noise
-                rawY.append(max(0.12, min(0.88, y)))
-            }
-        case 3:
-            // Up-then-down-then-up random walk with strong vertical turns
-            var curY: CGFloat = CGFloat(rng.next(in: 0.25...0.75))
-            var dir: CGFloat = curY > 0.5 ? -1 : 1
-            for i in 0..<count {
-                if i > 0 {
-                    if rng.next(in: 0...1) > 0.45 { dir *= -1 }
-                    curY += dir * CGFloat(rng.next(in: 0.14...0.30))
-                    if curY < 0.14 { curY = 0.14; dir = 1 }
-                    if curY > 0.86 { curY = 0.86; dir = -1 }
-                }
-                rawY.append(curY)
-            }
-        default:
-            // Vault / Celestial Arc with mid-span dip or crest
-            let invert = rng.next(in: 0...1) > 0.5
-            let peak = CGFloat(rng.next(in: 0.28...0.40)) * (invert ? -1 : 1)
-            let tilt = CGFloat(rng.next(in: -0.18...0.18))
-            for i in 0..<count {
-                let t = CGFloat(i) / CGFloat(count - 1)
-                let arc = 4 * t * (1 - t) * peak
-                let ripple = CGFloat(sin(Double(t) * .pi * 3)) * 0.10
-                let y = 0.5 + arc + (t - 0.5) * tilt + ripple
-                rawY.append(max(0.12, min(0.88, y)))
-            }
-        }
-
+        // Start near a seeded focal region and weave in 2D (up, down, back-up, back-down, left, right)
         var points: [CGPoint] = []
+        var cur = CGPoint(x: CGFloat(rng.next(in: 0.25...0.75)), y: CGFloat(rng.next(in: 0.25...0.75)))
+        var angle = Double(rng.next(in: 0...6.28))
         for i in 0..<count {
-            points.append(CGPoint(x: rawX[i], y: rawY[i]))
+            if i > 0 {
+                // Alternate/turn so the path folds back and forth into a web rather than a long line
+                let turn = Double(rng.next(in: 0.9...2.4)) * (rng.next(in: 0...1) > 0.35 ? 1 : -1)
+                angle += turn
+                let step = CGFloat(rng.next(in: 0.18...0.34))
+                var nx = cur.x + CGFloat(cos(angle)) * step
+                var ny = cur.y + CGFloat(sin(angle)) * step
+                // Bounce softly off the [0.10, 0.90] x [0.12, 0.88] bounds
+                if nx < 0.10 || nx > 0.90 {
+                    angle = .pi - angle
+                    nx = min(0.90, max(0.10, cur.x + CGFloat(cos(angle)) * step))
+                }
+                if ny < 0.12 || ny > 0.88 {
+                    angle = -angle
+                    ny = min(0.88, max(0.12, cur.y + CGFloat(sin(angle)) * step))
+                }
+                cur = CGPoint(x: nx, y: ny)
+            }
+            points.append(cur)
         }
 
-        // Procedural asterism cross-links (creating triangles, loops, or cross-ties)
+        // Light 2D repulsion pass so no two stars land too close together
+        let minSep: CGFloat = max(0.11, 0.34 / sqrt(CGFloat(count)))
+        for _ in 0..<10 {
+            for i in 0..<count {
+                for j in (i + 1)..<count {
+                    let dx = points[j].x - points[i].x
+                    let dy = points[j].y - points[i].y
+                    let d = hypot(dx, dy)
+                    if d < minSep {
+                        let push = (minSep - max(0.001, d)) * 0.5
+                        let ux = d > 0.001 ? dx / d : 1
+                        let uy = d > 0.001 ? dy / d : 0
+                        points[i].x = min(0.92, max(0.08, points[i].x - ux * push))
+                        points[i].y = min(0.90, max(0.10, points[i].y - uy * push))
+                        points[j].x = min(0.92, max(0.08, points[j].x + ux * push))
+                        points[j].y = min(0.90, max(0.10, points[j].y + uy * push))
+                    }
+                }
+            }
+        }
+
+        // Triangulation cross-links to nearby earlier stars (like the triangles in a star map)
         var links: [[Int]] = Array(repeating: [], count: count)
-        if count >= 4 {
-            let maxLinks = min(3, count / 3)
-            var added = 0
-            for i in 2..<count where added < maxLinks {
-                let target = i - Int(rng.next(in: 2...min(4, Float(i))))
-                if target >= 0 && target != i - 1 && !links[i].contains(target) && rng.next(in: 0...1) > 0.45 {
-                    links[i].append(target)
-                    added += 1
+        if count >= 3 {
+            for i in 2..<count {
+                let candidates = (0..<(i - 1)).sorted { a, b in
+                    hypot(points[a].x - points[i].x, points[a].y - points[i].y)
+                        < hypot(points[b].x - points[i].x, points[b].y - points[i].y)
+                }
+                if let nearest = candidates.first, rng.next(in: 0...1) > 0.25 {
+                    links[i].append(nearest)
                 }
             }
         }
@@ -436,10 +392,10 @@ struct ConstellationLayout {
             let spanX = max(0.001, maxX - minX)
             let spanY = max(0.001, maxY - minY)
 
-            // Give words generous horizontal and vertical breathing room without stretching edge-to-edge.
-            let fillFactorX: CGFloat = min(0.86, max(0.58, 0.48 + CGFloat(count) * 0.035))
+            // Keep the 2D star web compact and centered like a real constellation cluster.
+            let fillFactorX: CGFloat = min(0.68, max(0.38, 0.30 + CGFloat(count) * 0.03))
             let targetSpanX = usableWidth * fillFactorX
-            let targetSpanY = usableHeight * 0.84
+            let targetSpanY = usableHeight * min(0.84, max(0.55, 0.44 + CGFloat(count) * 0.032))
 
             let scaleX = targetSpanX / spanX
             let scaleY = targetSpanY / spanY
@@ -460,11 +416,10 @@ struct ConstellationLayout {
             let sizeMul = Double(rng.next(in: 0.8...1.35))
             let driftSpeedX = Double(rng.next(in: 0.22...0.42))
             let driftSpeedY = Double(rng.next(in: 0.18...0.36))
-            // Keep even dense lines in order; drift scales down with the view.
-            let neighborGap = min(i > 0 ? basePoints[i].x - basePoints[i - 1].x : rect.width,
-                                  i + 1 < count ? basePoints[i + 1].x - basePoints[i].x : rect.width)
-            let driftAmpX = min(max(0, neighborGap) * 0.16, rect.width * 0.008) * CGFloat(rng.next(in: 0.6...1))
-            let driftAmpY = rect.height * CGFloat(rng.next(in: 0.012...0.025))
+            let maxDriftX = min(basePoints[i].x - rect.minX, rect.maxX - basePoints[i].x) * 0.4
+            let maxDriftY = min(basePoints[i].y - rect.minY, rect.maxY - basePoints[i].y) * 0.4
+            let driftAmpX = min(max(0, maxDriftX), rect.width * 0.006) * CGFloat(rng.next(in: 0.6...1))
+            let driftAmpY = min(max(0, maxDriftY), rect.height * 0.015) * CGFloat(rng.next(in: 0.6...1))
             let phaseX = Double(rng.next(in: 0...6.28))
             let phaseY = Double(rng.next(in: 0...6.28))
 
@@ -504,7 +459,6 @@ struct ConstellationRenderer {
             height: size.height * 0.58
         )
         let layout = ConstellationLayoutCache.layout(for: context.line, in: starBand)
-        drawConstellationBadge(name: layout.constellationName, in: starBand, canvas: &canvas)
         drawLive(with: layout, in: starBand, canvas: &canvas)
     }
 

@@ -200,7 +200,7 @@ final class ConstellationLayoutTests: XCTestCase {
     }
 
     func testPositionsAdvanceForwardAcrossDisplay() {
-        // Test multiple lines to hit both authentic and freestyle procedural constellations
+        // Test multiple lines to hit both catalog and freestyle 2D constellations
         for lineID in 1...10 {
             let words = (1...6).map { TimedWord(text: "word\($0)", start: Double($0), end: Double($0) + 0.8) }
             let line = TimedLine(id: lineID, text: "word1 word2 word3 word4 word5 word6", start: 1.0, end: 6.0, words: words, isEstimated: false)
@@ -209,16 +209,17 @@ final class ConstellationLayoutTests: XCTestCase {
             
             XCTAssertEqual(layout.stars.count, 6)
             XCTAssertFalse(layout.constellationName.isEmpty)
-            // Check that stars advance strictly forward in X
-            for i in 1..<layout.stars.count {
-                XCTAssertGreaterThanOrEqual(layout.stars[i].basePoint.x, layout.stars[i-1].basePoint.x,
-                                            "Star \(i) should advance forward or equal in X compared to star \(i-1) in line \(lineID)")
+            for star in layout.stars {
+                XCTAssertTrue(rect.contains(star.basePoint), "Star should stay within rect in line \(lineID)")
             }
             
-            // Check that stars are not cramped into an 80px cluster
+            // Check that stars span a healthy 2D region rather than collapsing to one point
             let xs = layout.stars.map { $0.basePoint.x }
+            let ys = layout.stars.map { $0.basePoint.y }
             let spanX = (xs.max() ?? 0) - (xs.min() ?? 0)
-            XCTAssertGreaterThan(spanX, 300, "Constellation should span across most of the display width in line \(lineID)")
+            let spanY = (ys.max() ?? 0) - (ys.min() ?? 0)
+            XCTAssertGreaterThan(spanX, 200, "Constellation should have meaningful horizontal span in line \(lineID)")
+            XCTAssertGreaterThan(spanY, 60, "Constellation should have meaningful vertical span in line \(lineID)")
         }
     }
 
@@ -233,12 +234,9 @@ final class ConstellationLayoutTests: XCTestCase {
         let rect = CGRect(x: 0, y: 0, width: 320, height: 140)
         let layout = ConstellationLayout(line: line, in: rect)
         for time in stride(from: 0.0, through: 300.0, by: 0.5) {
-            var previousX: CGFloat = -1
             for index in layout.stars.indices {
                 let point = layout.point(for: index, time: time)
                 XCTAssertTrue(rect.contains(point))
-                XCTAssertGreaterThan(point.x, previousX, "Drifting stars must not swap reading order")
-                previousX = point.x
             }
         }
     }
