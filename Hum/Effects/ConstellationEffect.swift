@@ -19,24 +19,24 @@ struct ConstellationEffect: LyricEffect {
             } symbols: {
                 ForEach(words.indices, id: \.self) { index in
                     Text(words[index].text)
-                        .font(.system(size: context.fontSize * 0.42, weight: .medium, design: .rounded))
+                        .font(.system(size: context.fontSize * 0.36, weight: .medium, design: .rounded))
                         .foregroundStyle(.primary)
                         .tag(index)
                 }
                 if let current {
                     Text(words[current].text)
-                        .font(.system(size: context.fontSize * 0.96, weight: .heavy, design: .rounded))
+                        .font(.system(size: context.fontSize * 0.88, weight: .bold, design: .rounded))
                         .foregroundStyle(.primary)
                         .tag(ConstellationRenderer.bigWordTag)
                     if current > 0 {
                         Text(words[current - 1].text)
-                            .font(.system(size: context.fontSize * 0.96, weight: .heavy, design: .rounded))
+                            .font(.system(size: context.fontSize * 0.88, weight: .bold, design: .rounded))
                             .foregroundStyle(.primary)
                             .tag(ConstellationRenderer.lastWordTag)
                     }
                 }
             }
-            .frame(height: context.fontSize * 8.5)
+            .frame(height: context.fontSize * 11.0)
         }
         .frame(maxWidth: .infinity, alignment: context.alignment.frameAlignment)
         }
@@ -247,26 +247,8 @@ struct ConstellationLayout {
             points.append(cur)
         }
 
-        // Light 2D repulsion pass so no two stars land too close together
-        let minSep: CGFloat = max(0.11, 0.34 / sqrt(CGFloat(count)))
-        for _ in 0..<10 {
-            for i in 0..<count {
-                for j in (i + 1)..<count {
-                    let dx = points[j].x - points[i].x
-                    let dy = points[j].y - points[i].y
-                    let d = hypot(dx, dy)
-                    if d < minSep {
-                        let push = (minSep - max(0.001, d)) * 0.5
-                        let ux = d > 0.001 ? dx / d : 1
-                        let uy = d > 0.001 ? dy / d : 0
-                        points[i].x = min(0.92, max(0.08, points[i].x - ux * push))
-                        points[i].y = min(0.90, max(0.10, points[i].y - uy * push))
-                        points[j].x = min(0.92, max(0.08, points[j].x + ux * push))
-                        points[j].y = min(0.90, max(0.10, points[j].y + uy * push))
-                    }
-                }
-            }
-        }
+        // Strong 2D repulsion pass so no two stars land too close together
+        Self.separate(&points, minSep: max(0.16, 0.46 / sqrt(CGFloat(count))))
 
         // Triangulation cross-links to nearby earlier stars (like the triangles in a star map)
         var links: [[Int]] = Array(repeating: [], count: count)
@@ -283,6 +265,30 @@ struct ConstellationLayout {
         }
 
         return (name, points, links)
+    }
+
+    /// Pushes stars apart in 2D so lyrics never bunch together on one segment.
+    static func separate(_ points: inout [CGPoint], minSep: CGFloat) {
+        let count = points.count
+        guard count > 1 else { return }
+        for _ in 0..<14 {
+            for i in 0..<count {
+                for j in (i + 1)..<count {
+                    let dx = points[j].x - points[i].x
+                    let dy = points[j].y - points[i].y
+                    let d = hypot(dx, dy)
+                    if d < minSep {
+                        let push = (minSep - max(0.001, d)) * 0.52
+                        let ux = d > 0.001 ? dx / d : 1
+                        let uy = d > 0.001 ? dy / d : 0
+                        points[i].x = min(0.92, max(0.08, points[i].x - ux * push))
+                        points[i].y = min(0.90, max(0.10, points[i].y - uy * push))
+                        points[j].x = min(0.92, max(0.08, points[j].x + ux * push))
+                        points[j].y = min(0.90, max(0.10, points[j].y + uy * push))
+                    }
+                }
+            }
+        }
     }
 
     let constellationName: String
@@ -336,9 +342,9 @@ struct ConstellationLayout {
             if count <= 1 {
                 pts = [CGPoint(x: 0.5, y: 0.5)]
             } else {
-                // Mix the iconic constellation silhouette with organic up/down variation and optional flip.
+                // Mix the iconic constellation silhouette with 2D perpendicular spread so words never bunch along a line.
                 let flip = rng.next(in: 0...1) > 0.5
-                let bendAmp = CGFloat(rng.next(in: -0.09...0.09))
+                let bendAmp = CGFloat(rng.next(in: -0.18...0.18))
                 for i in 0..<count {
                     let t = Double(i) / Double(count - 1)
                     let vIdx = t * Double(m - 1)
@@ -351,9 +357,12 @@ struct ConstellationLayout {
                     let baseY = p0.y + (p1.y - p0.y) * frac
                     let orientedY = flip ? (1 - baseY) : baseY
                     let arcBend = sin(frac * .pi) * bendAmp
-                    let wobble = CGFloat(rng.next(in: -0.06...0.06))
-                    pts.append(CGPoint(x: x, y: max(0.08, min(0.92, orientedY + arcBend + wobble))))
+                    let jitterX = CGFloat(rng.next(in: -0.07...0.07))
+                    let jitterY = CGFloat(rng.next(in: -0.09...0.09))
+                    pts.append(CGPoint(x: max(0.08, min(0.92, x + jitterX)),
+                                       y: max(0.10, min(0.90, orientedY + arcBend + jitterY))))
                 }
+                Self.separate(&pts, minSep: max(0.16, 0.46 / sqrt(CGFloat(count))))
             }
             rawPoints = pts
 
@@ -392,10 +401,10 @@ struct ConstellationLayout {
             let spanX = max(0.001, maxX - minX)
             let spanY = max(0.001, maxY - minY)
 
-            // Keep the 2D star web compact and centered like a real constellation cluster.
-            let fillFactorX: CGFloat = min(0.68, max(0.38, 0.30 + CGFloat(count) * 0.03))
+            // Give every star generous 2D breathing room across the sky.
+            let fillFactorX: CGFloat = min(0.80, max(0.50, 0.40 + CGFloat(count) * 0.032))
             let targetSpanX = usableWidth * fillFactorX
-            let targetSpanY = usableHeight * min(0.84, max(0.55, 0.44 + CGFloat(count) * 0.032))
+            let targetSpanY = usableHeight * min(0.88, max(0.62, 0.50 + CGFloat(count) * 0.030))
 
             let scaleX = targetSpanX / spanX
             let scaleY = targetSpanY / spanY
@@ -453,10 +462,10 @@ struct ConstellationRenderer {
 
     func draw(in canvas: inout GraphicsContext) {
         let starBand = CGRect(
-            x: font * 0.6,
-            y: font * 0.6,
-            width: max(0, size.width - font * 1.2),
-            height: size.height * 0.58
+            x: font * 0.8,
+            y: font * 0.4,
+            width: max(0, size.width - font * 1.6),
+            height: max(0, size.height - font * 0.9)
         )
         let layout = ConstellationLayoutCache.layout(for: context.line, in: starBand)
         drawLive(with: layout, in: starBand, canvas: &canvas)
@@ -629,21 +638,21 @@ struct ConstellationRenderer {
                                           center: point, startRadius: 0, endRadius: radius * 3.2))
 
         // Persistent thin circular ring around the active star.
-        let ringRadius = font * 0.62
+        let ringRadius = font * 0.58
         let ringRect = CGRect(x: point.x - ringRadius, y: point.y - ringRadius,
                               width: ringRadius * 2, height: ringRadius * 2)
         canvas.stroke(Path(ellipseIn: ringRect),
-                      with: .color(light.opacity(0.75 * appear)),
-                      lineWidth: max(0.8, font * 0.032))
+                      with: .color(light.opacity(0.72 * appear)),
+                      lineWidth: max(0.75, font * 0.022))
 
         // Fine horizontal and vertical flare rays.
-        let ray = font * 1.25
+        let ray = font * 1.1
         var rays = Path()
         rays.move(to: CGPoint(x: point.x - ray, y: point.y))
         rays.addLine(to: CGPoint(x: point.x + ray, y: point.y))
         rays.move(to: CGPoint(x: point.x, y: point.y - ray))
         rays.addLine(to: CGPoint(x: point.x, y: point.y + ray))
-        canvas.stroke(rays, with: .color(light.opacity(0.45 * appear)), lineWidth: max(0.5, font * 0.018))
+        canvas.stroke(rays, with: .color(light.opacity(0.45 * appear)), lineWidth: max(0.5, font * 0.013))
 
         var sparkle = canvas
         sparkle.translateBy(x: point.x, y: point.y)
