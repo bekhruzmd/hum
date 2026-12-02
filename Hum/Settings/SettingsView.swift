@@ -234,7 +234,7 @@ struct SettingsView: View {
         case .lyrics:
             VStack(spacing: 0) {
                 SettingsPageHeader(page: .lyrics)
-                LyricsSettingsTab(settings: environment.settings, palette: environment.nowPlaying.palette)
+                LyricsSettingsTab(settings: environment.settings, palette: environment.nowPlaying.palette, environment: environment)
             }
         case .sound: SoundSettingsPage(environment: environment)
         case .diary: DiarySettingsPage(environment: environment)

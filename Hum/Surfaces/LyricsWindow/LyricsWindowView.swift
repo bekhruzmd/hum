@@ -267,7 +267,8 @@ private struct CompactLyricLine: View {
     let fontSize: Double
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.1, paused: !(state.isPlaying && environment.renderGate.canAnimate && environment.windows.canRenderLyrics))) { timeline in
+        TimelineView(LineChanges(lines, isPlaying: state.isPlaying && environment.renderGate.canAnimate && environment.windows.canRenderLyrics,
+                                 lyricTime: { environment.lyricTime(state, at: $0) })) { timeline in
             let index = lines.activeIndex(at: environment.lyricTime(state, at: timeline.date))
             Group {
                 if let index {

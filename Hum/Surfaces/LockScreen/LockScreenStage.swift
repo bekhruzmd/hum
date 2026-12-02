@@ -399,7 +399,7 @@ private struct LockScreenLyrics: View {
     let data: CinematicSceneData
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.1)) { context in
+        TimelineView(LineChanges(data.lines, isPlaying: data.isPlaying, lyricTime: data.lyricTime)) { context in
             let index = data.lines.activeIndex(at: data.lyricTime(context.date))
             let style = environment.settings.lyricEffect
             ZStack {
@@ -424,7 +424,7 @@ private struct LockScreenLyrics: View {
                         }
                     }
                     .id(index)
-                    .transition(.lyricLine)
+                    .transition(LiveLyricEffect.singleRow(style) != style ? .lyricLine(style) : .lyricLine)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -434,6 +434,8 @@ private struct LockScreenLyrics: View {
 
     private func effect(_ style: LyricEffectKind, _ index: Int, size: CGFloat) -> some View {
         LiveLyricEffect(kind: style, line: data.lines[index], palette: data.palette, fontSize: size, alignment: .center,
-                        isPlaying: data.isPlaying, previous: index > 0 ? data.lines[index - 1] : nil, lyricTime: data.lyricTime)
+                        isPlaying: data.isPlaying, previous: index > 0 ? data.lines[index - 1] : nil,
+                        // With the lines listed around it, a style needn't show them itself.
+                        song: LiveLyricEffect.singleRow(style) != style ? data.lines : [], lyricTime: data.lyricTime)
     }
 }

@@ -7,7 +7,9 @@ import SwiftUI
 /// Stars are drawn in one `Canvas` (no per-word views). Word labels are Canvas symbols,
 /// so SwiftUI lays each out once per line instead of resolving text on every frame.
 struct ConstellationEffect: LyricEffect {
-    func render(_ context: LyricRenderContext) -> some View {
+    func render(_ original: LyricRenderContext) -> some View {
+        // The sky runs on across a verse: every line's stars join the same web.
+        let context = Self.sky(original)
         let words = context.line.words
         let current = context.currentWordIndex.flatMap { words.indices.contains($0) ? $0 : nil }
         LyricInkReader(palette: context.palette) { ink in
@@ -23,46 +25,39 @@ struct ConstellationEffect: LyricEffect {
                 }
                 if let current {
                     Text(words[current].text)
-                        .font(.system(size: context.fontSize * 1.5, weight: .heavy, design: .rounded))
+                        .font(.system(size: context.fontSize * 0.85, weight: .heavy, design: .rounded))
                         .foregroundStyle(.primary)
                         .tag(ConstellationRenderer.bigWordTag)
                     if current > 0 {
                         Text(words[current - 1].text)
-                            .font(.system(size: context.fontSize * 1.5, weight: .heavy, design: .rounded))
+                            .font(.system(size: context.fontSize * 0.85, weight: .heavy, design: .rounded))
                             .foregroundStyle(.primary)
                             .tag(ConstellationRenderer.lastWordTag)
                     }
                 }
             }
             .frame(height: context.fontSize * 8.5)
-            // The whole line, brightening as far as it has been sung.
-            SungLine(words: words.map(\.text), text: context.line.displayText,
-                     lit: words.map { ((LyricMotion.smooth((context.time - $0.start) / 0.25)) * 5).rounded() / 5 })
-                .equatable()
-                .font(.system(size: context.fontSize * 0.44, weight: .medium, design: .rounded))
-                .multilineTextAlignment(context.alignment.textAlignment)
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: context.alignment.frameAlignment)
         }
     }
 }
 
-/// Compared before it's drawn: it only changes as a word begins.
-private struct SungLine: View, Equatable {
-    let words: [String]
-    let text: String
-    let lit: [Double]
+extension ConstellationEffect {
+    /// Lines per sky: a new sky starts with every fourth line.
+    static let verse = 4
 
-    var body: some View {
-        if words.isEmpty {
-            Text(text).foregroundStyle(.primary.opacity(0.48))
-        } else {
-            words.indices.reduce(Text("")) { line, index in
-                line + Text(index > 0 ? " " + words[index] : words[index]).foregroundStyle(.primary.opacity(0.36 + 0.44 * lit[index]))
-            }
-        }
+    /// The verse this line belongs to, as one line whose words are all the verse's words. It's
+    /// the same for every line of the verse, so the stars stay where they are as it goes on.
+    static func sky(_ context: LyricRenderContext) -> LyricRenderContext {
+        guard let index = context.lineIndex else { return context }
+        let first = index - index % verse
+        let lines = context.song[first..<min(context.song.count, first + verse)].filter { !$0.words.isEmpty }
+        guard lines.count > 1, let start = lines.first?.start, let end = lines.last?.end else { return context }
+        var verse = context
+        verse.line = TimedLine(id: -1 - context.song[first].id, text: lines.map(\.text).joined(separator: " "),
+                               start: start, end: end, words: lines.flatMap(\.words), isEstimated: lines.contains { $0.isEstimated })
+        return verse
     }
 }
 
@@ -564,11 +559,12 @@ struct ConstellationRenderer {
             reticle(at: focus, appear: max(0.65, appear), canvas: &canvas)
             if current > 0 {
                 let gone = LyricMotion.smooth(context.age(current) / 0.16)
-                if gone < 1 { word(Self.lastWordTag, scale: 1 + 0.03 * gone, lift: font * 0.35 * gone, opacity: 1 - gone, soft: font * 0.14 * gone, canvas: &canvas) }
+                if gone < 1 { word(Self.lastWordTag, scale: 1 - 0.2 * gone, lift: font * 0.2 * gone, opacity: 1 - gone, soft: font * 0.1 * gone,
+                                   at: layout.point(for: current - 1, time: context.time), canvas: &canvas) }
             }
             let age = context.age(current)
             word(Self.bigWordTag, scale: 1.1 - 0.1 * LyricMotion.place(age / 0.4), lift: -font * 0.14 * (1 - LyricMotion.settle(age / 0.3)),
-                 opacity: LyricMotion.clamp(age / 0.08), soft: font * 0.13 * (1 - LyricMotion.settle(age / 0.18)), canvas: &canvas)
+                 opacity: LyricMotion.clamp(age / 0.08), soft: font * 0.13 * (1 - LyricMotion.settle(age / 0.18)), at: point, canvas: &canvas)
         }
     }
 
@@ -655,11 +651,15 @@ struct ConstellationRenderer {
                       with: .color(light.opacity(0.6 * (1 - t))), lineWidth: max(0.5, font * 0.05 * (1 - t)))
     }
 
-    private func word(_ tag: Int, scale grow: Double, lift: CGFloat, opacity: Double, soft: CGFloat, canvas: inout GraphicsContext) {
+    /// The word being sung, beside its own star rather than apart from the sky.
+    private func word(_ tag: Int, scale grow: Double, lift: CGFloat, opacity: Double, soft: CGFloat, at star: CGPoint,
+                      canvas: inout GraphicsContext) {
         guard opacity > 0, let symbol = canvas.resolveSymbol(id: tag) else { return }
-        let fit = min(1, max(1, size.width - font * 0.6) / max(1, symbol.size.width))
-        let scale = fit * CGFloat(grow)
-        let center = CGPoint(x: size.width / 2, y: size.height - symbol.size.height * fit / 2 - font * 0.12 - lift)
+        let scale = CGFloat(grow)
+        // Below the star, kept inside the sky.
+        let half = symbol.size.width / 2 + font * 0.2
+        let center = CGPoint(x: min(max(star.x, half), size.width - half),
+                             y: min(star.y + font * 0.75, size.height - symbol.size.height / 2) - lift)
         var layer = canvas
         layer.opacity = opacity
         if soft > 0.3 { layer.addFilter(.blur(radius: soft)) }

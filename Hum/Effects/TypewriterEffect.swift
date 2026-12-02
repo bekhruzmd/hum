@@ -1,68 +1,138 @@
 import SwiftUI
 
-/// Characters arrive one by one in a monospaced face, in time with the words, the newest still
-/// bright from the key, behind a caret that breathes when the line rests.
+/// The lyric typed out as code: each line becomes a statement, a call or a comment, typed in time
+/// with the words under a blinking red cursor, with a small icon when a word has one. Lines
+/// already typed scroll up and fall out of focus.
 struct TypewriterEffect: LyricEffect {
+    static let caretColor = Color(red: 1, green: 0.27, blue: 0.27)
+    /// The small words, as a code editor colours its keywords.
+    static let keywordColor = Color(red: 1, green: 0.62, blue: 0.3)
+
     func render(_ context: LyricRenderContext) -> some View {
-        let text = Array(context.line.displayText)
-        let position = revealed(context, total: text.count)
-        let whole = Int(position)
-        let typing = whole < text.count && context.progress > 0
-        let blink = typing ? 1 : 0.25 + 0.75 * (0.5 + 0.5 * cos(context.time * 5))
-        LyricInkReader(palette: context.palette) { ink in
-            // The hidden tail keeps its space, so wrapping never jumps as letters appear.
-            let font = Font.system(size: context.fontSize, weight: .medium, design: .monospaced)
-            let fresh = max(0, whole - 3)
-            let tail: String = whole < text.count ? String(text[whole...]) : ""
-            let afterCaret: String = whole + 1 < text.count ? String(text[(whole + 1)...]) : ""
-            let block: String = whole < text.count ? caret(text[whole]) : ""
-            line(text, fresh: fresh, upTo: whole, tail: tail, ink: ink)
-                .font(font)
-                .multilineTextAlignment(context.alignment.textAlignment)
-                .overlay {
-                    // Same text, invisible but for the caret's own cell, so it sits exactly in the line.
-                    caretLine(String(text[0..<whole]), block, afterCaret, ink.opacity(blink))
-                        .font(font)
-                        .multilineTextAlignment(context.alignment.textAlignment)
-                }
-                .frame(maxWidth: .infinity, alignment: context.alignment.frameAlignment)
-        }
-    }
-
-    /// What's typed, its newest letters still bright, and the rest unseen.
-    private func line(_ text: [Character], fresh: Int, upTo whole: Int, tail: String, ink: Color) -> Text {
-        var result = Text(String(text[0..<fresh])).foregroundStyle(.primary)
-        for index in fresh..<whole {
-            let brightness: Double = 0.55 + 0.15 * Double(whole - index)
-            result = result + Text(String(text[index])).foregroundStyle(ink.opacity(brightness))
-        }
-        return result + Text(tail).foregroundStyle(.clear)
-    }
-
-    private func caretLine(_ before: String, _ block: String, _ after: String, _ color: Color) -> Text {
-        let hidden = Text(before).foregroundStyle(.clear)
-        let shown = Text(block).foregroundStyle(color)
-        let rest = Text(after).foregroundStyle(.clear)
-        return hidden + shown + rest
-    }
-
-    /// A block as wide as one cell; at a space it stays a space wide, so the line breaks don't move.
-    private func caret(_ next: Character) -> String { next == " " ? " " : "▌" }
-
-    /// Maps word progress onto characters of the full line (including spaces).
-    private func revealed(_ context: LyricRenderContext, total: Int) -> Double {
-        let words = context.line.words
-        guard !words.isEmpty else { return context.progress * Double(total) }
-        var count = 0.0
-        for (index, word) in words.enumerated() {
-            let fill = context.fill(ofWord: index)
-            if fill >= 1 {
-                count += Double(word.text.count + 1)
-            } else {
-                count += fill * Double(word.text.count)
-                break
+        let history = context.earlier(2).filter { !$0.displayText.isEmpty }
+        let size = context.fontSize * 0.95
+        let row = size * 1.5
+        // A new line pushes the ones above up, and they blur as they go.
+        let scroll = 1 - LyricMotion.settle((context.time - context.line.start) / 0.3)
+        VStack(alignment: .leading, spacing: size * 0.35) {
+            ForEach(history.indices, id: \.self) { index in
+                let distance = Double(history.count - index)
+                CodeLine(code: Code(history[index]), typed: .max, size: size * (distance > 1 ? 0.78 : 0.88))
+                    .blur(radius: size * 0.05 * (distance - scroll * 0.8) * (distance > 1 ? 2.2 : 1.2))
+                    .opacity(distance > 1 ? 0.4 : 0.7)
             }
+            typing(context, size: size)
         }
-        return min(Double(total), max(0, count))
+        .offset(y: row * CGFloat(scroll) * (history.isEmpty ? 0 : 1))
+        .frame(maxWidth: .infinity, alignment: .center)
+    }
+
+    private func typing(_ context: LyricRenderContext, size: CGFloat) -> some View {
+        let code = Code(context.line)
+        let typed = code.typed(context)
+        let busy = typed < code.length && context.progress > 0
+        let blink = busy ? 1 : 0.2 + 0.8 * (0.5 + 0.5 * cos(context.time * 6))
+        return HStack(alignment: .firstTextBaseline, spacing: size * 0.45) {
+            if let symbol = context.lineSymbol {
+                Image(systemName: symbol)
+                    .font(.system(size: size * 0.85, weight: .semibold))
+                    .foregroundStyle(Self.keywordColor)
+                    .opacity(LyricMotion.clamp((context.time - context.line.start) / 0.2))
+            }
+            CodeLine(code: code, typed: typed, size: size, caret: Self.caretColor.opacity(blink))
+        }
+    }
+}
+
+/// A lyric line written as code.
+struct Code {
+    enum Kind { case keyword, name, punctuation, comment }
+    struct Piece { let text: String; let kind: Kind; let word: Int? }
+
+    let pieces: [Piece]
+    var length: Int { pieces.reduce(0) { $0 + $1.text.count } }
+
+    init(_ line: TimedLine) {
+        let words = line.words.isEmpty ? line.displayText.split(separator: " ").map(String.init) : line.words.map(\.text)
+        let clean = words.map { $0.trimmingCharacters(in: .punctuationCharacters).lowercased() }.filter { !$0.isEmpty }
+        func name(_ index: Int) -> Piece {
+            Piece(text: clean[index], kind: LyricWords.isSmall(clean[index]) ? .keyword : .name, word: index)
+        }
+        var pieces: [Piece] = []
+        switch line.id % 3 {
+        case 0 where clean.count > 1:
+            // a.call(word)
+            for index in 0..<(clean.count - 1) {
+                pieces.append(name(index))
+                pieces.append(Piece(text: index < clean.count - 2 ? "." : "(", kind: .punctuation, word: nil))
+            }
+            pieces.append(name(clean.count - 1))
+            pieces.append(Piece(text: ")", kind: .punctuation, word: nil))
+        case 1:
+            pieces.append(Piece(text: "// ", kind: .comment, word: nil))
+            for index in clean.indices {
+                pieces.append(Piece(text: (index > 0 ? " " : "") + clean[index], kind: .comment, word: index))
+            }
+        default:
+            // a.statement.like.this;
+            for index in clean.indices {
+                if index > 0 { pieces.append(Piece(text: ".", kind: .punctuation, word: nil)) }
+                pieces.append(name(index))
+            }
+            pieces.append(Piece(text: ";", kind: .punctuation, word: nil))
+        }
+        self.pieces = pieces
+    }
+
+    /// How many characters are typed: each word's letters arrive across its own time.
+    func typed(_ context: LyricRenderContext) -> Int {
+        let line = context.line
+        guard !line.words.isEmpty else { return Int(Double(length) * context.progress) }
+        var count = 0
+        for piece in pieces {
+            guard let word = piece.word else {
+                // Punctuation is typed once the word before it is done.
+                count += piece.text.count
+                continue
+            }
+            let fill = line.fill(ofWord: min(word, line.words.count - 1), at: context.time)
+            if context.time < line.words[min(word, line.words.count - 1)].start { return count }
+            let letters = Int((Double(piece.text.count) * min(1, fill * 1.6)).rounded(.up))
+            count += letters
+            if letters < piece.text.count { return count }
+        }
+        return count
+    }
+}
+
+/// One line of code, coloured, typed up to `typed` characters, with the cursor just after them.
+private struct CodeLine: View {
+    let code: Code
+    let typed: Int
+    let size: CGFloat
+    var caret: Color? = nil
+
+    var body: some View {
+        var left = typed
+        var text = Text("")
+        for piece in code.pieces where left > 0 {
+            let shown = String(piece.text.prefix(left))
+            left -= shown.count
+            text = text + Text(shown).foregroundStyle(color(piece.kind))
+        }
+        if let caret { text = text + Text("▌").foregroundStyle(caret) }
+        return text
+            .font(.system(size: size, weight: .semibold, design: .monospaced))
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func color(_ kind: Code.Kind) -> Color {
+        switch kind {
+        case .keyword: return TypewriterEffect.keywordColor
+        case .name: return .primary
+        case .punctuation: return .primary.opacity(0.45)
+        case .comment: return .primary.opacity(0.6)
+        }
     }
 }

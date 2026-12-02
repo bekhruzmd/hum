@@ -64,7 +64,7 @@ struct IdleScreenView: View {
     private func lyric(fontSize: CGFloat) -> some View {
         if let state = nowPlaying.playbackState {
             let lines = environment.lyrics.timedLines
-            TimelineView(.animation(minimumInterval: 0.1, paused: !(animate && state.isPlaying))) { timeline in
+            TimelineView(LineChanges(lines, isPlaying: animate && state.isPlaying, lyricTime: { environment.lyricTime(state, at: $0) })) { timeline in
                 let index = lines.activeIndex(at: environment.lyricTime(state, at: timeline.date))
                 Group {
                     if let index {
@@ -75,6 +75,7 @@ struct IdleScreenView: View {
                             fontSize: fontSize,
                             alignment: .center,
                             isPlaying: animate && state.isPlaying,
+                            song: lines,
                             lyricTime: { environment.lyricTime(state, at: $0) }
                         )
                     } else {
@@ -82,7 +83,7 @@ struct IdleScreenView: View {
                     }
                 }
                 .id(index ?? -1)
-                .transition(.lyricLine)
+                .transition(.lyricLine(environment.settings.lyricEffect))
                 .animation(.easeInOut(duration: 0.35), value: index)
             }
         }

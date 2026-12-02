@@ -209,7 +209,7 @@ struct CinematicScene: View {
     @ViewBuilder
     private func lyrics(size: CGSize, unit: CGFloat) -> some View {
         if !data.lines.isEmpty {
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !(animate && data.isPlaying))) { timeline in
+            TimelineView(LineChanges(data.lines, isPlaying: animate && data.isPlaying, lyricTime: data.lyricTime)) { timeline in
                 let index = data.lines.activeIndex(at: data.lyricTime(timeline.date))
                 ZStack {
                     if let index {
@@ -218,9 +218,10 @@ struct CinematicScene: View {
                                         fontSize: unit * 0.035, alignment: .center,
                                         isPlaying: animate && data.isPlaying,
                                         previous: index > 0 ? data.lines[index - 1] : nil,
+                                        song: data.lines,
                                         lyricTime: data.lyricTime)
                             .id("\(trackIdentity)-\(index)")
-                            .transition(.lyricLine)
+                            .transition(.lyricLine(data.effect))
                     } else {
                         Text("Lyrics begin shortly")
                             .font(.system(size: unit * 0.022, design: .serif))

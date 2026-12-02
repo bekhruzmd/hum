@@ -33,8 +33,8 @@ struct LyricGap: Equatable {
 
 /// Synced lyrics with the active line drawn by the chosen effect.
 ///
-/// A coarse 10 Hz timeline only works out which line is active (and whether we're in a
-/// break); the list below is `Equatable`, so it re-renders only when that changes. The active
+/// A timeline that wakes only when a line starts or a break begins works out which line is
+/// active; the list below is `Equatable`, so it re-renders only when that changes. The active
 /// line has its own 60 fps timeline.
 struct LyricsListView: View {
     let lines: [TimedLine]
@@ -49,7 +49,8 @@ struct LyricsListView: View {
     let onSeek: (TimeInterval) -> Void
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.1, paused: !(animate && playbackState.isPlaying))) { timeline in
+        TimelineView(LineChanges(lines, isPlaying: animate && playbackState.isPlaying,
+                                 lyricTime: { [playbackState, offset] in playbackState.interpolatedPosition(at: $0) + offset })) { timeline in
             let time = playbackState.interpolatedPosition(at: timeline.date) + offset
             let activeIndex = lines.activeIndex(at: time)
             LyricLinesBody(

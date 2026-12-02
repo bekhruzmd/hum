@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Everything an effect needs to draw the active line at one instant.
 struct LyricRenderContext {
-    let line: TimedLine
+    var line: TimedLine
     /// Lyric time in seconds (playback position + offset).
     let time: TimeInterval
     let palette: AlbumPalette
@@ -10,6 +10,24 @@ struct LyricRenderContext {
     let alignment: LyricAlignment
     /// The line before, for effects that keep a trace of it (Constellation).
     var previous: TimedLine? = nil
+    /// The whole song, for styles that run on across lines (Big Words, Typewriter, Constellation).
+    /// Empty where the surface shows its own neighbouring lines.
+    var song: [TimedLine] = []
+
+    /// Where `line` is in `song`.
+    var lineIndex: Int? { song.firstIndex { $0.id == line.id && $0.start == line.start } }
+
+    /// Up to `count` lines before this one, oldest first.
+    func earlier(_ count: Int) -> [TimedLine] {
+        guard let index = lineIndex else { return previous.map { [$0] }.map { Array($0.suffix(count)) } ?? [] }
+        return Array(song[max(0, index - count)..<index])
+    }
+
+    /// The line after this one.
+    var following: TimedLine? {
+        guard let index = lineIndex, index + 1 < song.count else { return nil }
+        return song[index + 1]
+    }
 
     var progress: Double { line.progress(at: time) }
     var currentWordIndex: Int? { line.currentWordIndex(at: time) }
@@ -27,6 +45,12 @@ protocol LyricEffect {
 enum LyricEffectKind: String, CaseIterable, Identifiable, Sendable {
     case karaokeFill
     case bigWords
+    case fisheye
+    case stack
+    case vine
+    case web
+    case thread
+    case alerts
     case glow
     case typewriter
     case wave
@@ -46,8 +70,14 @@ enum LyricEffectKind: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .karaokeFill: return "Karaoke Fill"
         case .bigWords: return "Big Words"
+        case .fisheye: return "Fisheye"
+        case .stack: return "Stack"
+        case .vine: return "Vine"
+        case .web: return "Web"
+        case .thread: return "Thread"
+        case .alerts: return "Alerts"
         case .glow: return "Glow"
-        case .typewriter: return "Typewriter"
+        case .typewriter: return "Code"
         case .wave: return "Wave"
         case .constellation: return "Constellation"
         case .chrome: return "Chrome"
@@ -65,6 +95,12 @@ enum LyricEffectKind: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .karaokeFill: return "text.line.first.and.arrowtriangle.forward"
         case .bigWords: return "textformat.size.larger"
+        case .fisheye: return "camera.aperture"
+        case .stack: return "square.stack.3d.down.right"
+        case .vine: return "leaf"
+        case .web: return "circle.hexagongrid"
+        case .thread: return "bubble.left.and.bubble.right"
+        case .alerts: return "bell.badge"
         case .glow: return "sparkle"
         case .typewriter: return "keyboard"
         case .wave: return "water.waves"
@@ -80,13 +116,15 @@ enum LyricEffectKind: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Continuous fills and movement use display cadence; discrete character reveals and
-    /// slow light changes need only 30 frames per second.
+    /// Styles that carry on from one line to the next, so a new line must not fade the old away.
+    var runsAcrossLines: Bool { [.bigWords, .fisheye, .typewriter, .constellation, .thread, .alerts].contains(self) }
+
+    /// Continuous fills and movement run at the display's own rate (up to 120 on ProMotion);
+    /// discrete character reveals and slow light changes need only 30 frames per second.
     var framesPerSecond: Double {
         switch self {
         case .constellation, .typewriter, .glow: return 30
-        case .waveform, .wave, .tunnel, .globe, .spiral: return 40
-        default: return 60
+        default: return 120
         }
     }
 }
@@ -106,6 +144,12 @@ struct LyricEffectView: View {
                 switch kind {
                 case .karaokeFill: KaraokeFillEffect().render(context)
                 case .bigWords: BigWordsEffect().render(context)
+                case .fisheye: FisheyeEffect().render(context)
+                case .stack: StackEffect().render(context)
+                case .vine: VineEffect().render(context)
+                case .web: WebEffect().render(context)
+                case .thread: ThreadEffect().render(context)
+                case .alerts: AlertsEffect().render(context)
                 case .glow: GlowEffect().render(context)
                 case .typewriter: TypewriterEffect().render(context)
                 case .wave: WaveEffect().render(context)
@@ -135,6 +179,8 @@ struct LiveLyricEffect: View {
     let alignment: LyricAlignment
     let isPlaying: Bool
     var previous: TimedLine? = nil
+    /// The song's lines, so styles that run on across lines can see around this one.
+    var song: [TimedLine] = []
     let lyricTime: (Date) -> TimeInterval
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -153,14 +199,14 @@ struct LiveLyricEffect: View {
     private func context(at date: Date) -> LyricRenderContext {
         LyricRenderContext(
             line: line, time: lyricTime(date), palette: palette,
-            fontSize: fontSize, alignment: alignment, previous: previous
+            fontSize: fontSize, alignment: alignment, previous: previous, song: song
         )
     }
 
     /// Effects too tall for one-row surfaces (island, compact bar) fall back to Karaoke Fill.
     static func singleRow(_ kind: LyricEffectKind) -> LyricEffectKind {
         switch kind {
-        case .bigWords, .constellation, .chrome, .flyThrough, .tunnel, .spiral, .globe, .zoom, .collage: return .karaokeFill
+        case .bigWords, .fisheye, .stack, .vine, .web, .thread, .alerts, .constellation, .chrome, .flyThrough, .tunnel, .spiral, .globe, .zoom, .collage: return .karaokeFill
         default: return kind
         }
     }

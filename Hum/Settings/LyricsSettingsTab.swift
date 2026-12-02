@@ -3,11 +3,12 @@ import SwiftUI
 struct LyricsSettingsTab: View {
     @Bindable var settings: SettingsStore
     let palette: AlbumPalette
+    var environment: AppEnvironment? = nil
 
     var body: some View {
         SettingsForm {
             Section {
-                EffectPreview(kind: settings.lyricEffect, palette: palette, alignment: settings.lyricAlignment)
+                EffectPreview(kind: settings.lyricEffect, palette: palette, alignment: settings.lyricAlignment, environment: environment)
                 LyricStyleGrid(selection: $settings.lyricEffect)
                 if [LyricEffectKind.wave, .waveform, .collage, .flyThrough, .spiral].contains(settings.lyricEffect) {
                     LabeledSlider(title: "Movement", value: $settings.lyricMovement, range: 0...2, step: 0.1) {

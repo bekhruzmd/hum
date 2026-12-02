@@ -174,7 +174,7 @@ private struct IslandWidePlayer: View {
 
     private var line: some View {
         let lines = environment.lyrics.timedLines
-        return TimelineView(.animation(minimumInterval: 0.2, paused: !state.isPlaying || !environment.renderGate.canAnimate)) { timeline in
+        return TimelineView(LineChanges(lines, isPlaying: state.isPlaying && environment.renderGate.canAnimate, lyricTime: { environment.lyricTime(state, at: $0) })) { timeline in
             let index = lines.activeIndex(at: environment.lyricTime(state, at: timeline.date))
             Text(index.map { lines[$0].displayText } ?? " ")
                 .font(.system(size: 12.5, weight: .semibold, design: .rounded))

@@ -748,7 +748,7 @@ private struct IslandLyricsPage: View {
         let lines = environment.lyrics.timedLines
         let animate = state.isPlaying && environment.renderGate.canAnimate
         let fontSize: CGFloat = size == .large ? 20 : (size == .compact ? 16 : 18)
-        TimelineView(.animation(minimumInterval: 0.1, paused: !animate)) { timeline in
+        TimelineView(LineChanges(lines, isPlaying: animate, lyricTime: { environment.lyricTime(state, at: $0) })) { timeline in
             let index = lines.activeIndex(at: environment.lyricTime(state, at: timeline.date))
             VStack(spacing: 8) {
                 if let index {

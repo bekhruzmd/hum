@@ -128,7 +128,7 @@ private struct DesktopLyricsView: View {
             background
             if let state = nowPlaying.playbackState {
                 let lines = environment.lyrics.timedLines
-                TimelineView(.animation(minimumInterval: 0.1, paused: !(animate && state.isPlaying))) { timeline in
+                TimelineView(LineChanges(lines, isPlaying: animate && state.isPlaying, lyricTime: { environment.lyricTime(state, at: $0) })) { timeline in
                     let index = lines.activeIndex(at: environment.lyricTime(state, at: timeline.date))
                     VStack(spacing: fontSize * 0.6) {
                         if let index {
@@ -139,10 +139,11 @@ private struct DesktopLyricsView: View {
                                 fontSize: fontSize,
                                 alignment: .center,
                                 isPlaying: animate && state.isPlaying,
+                                song: lines,
                                 lyricTime: { environment.lyricTime(state, at: $0) }
                             )
                             .id(index)
-                            .transition(.lyricLine)
+                            .transition(.lyricLine(environment.settings.lyricEffect))
                             if index + 1 < lines.count {
                                 Text(lines[index + 1].displayText)
                                     .font(.system(size: fontSize * 0.55, weight: .semibold, design: .rounded))

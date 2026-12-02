@@ -10,6 +10,10 @@ enum LiveScene: String, CaseIterable, Identifiable, Codable {
     case nebula
     case snow
     case deepSea
+    case liquidChrome
+    case silk
+    case ringedPlanet
+    case glassOrb
 
     var id: String { rawValue }
 
@@ -23,6 +27,10 @@ enum LiveScene: String, CaseIterable, Identifiable, Codable {
         case .nebula: return "Nebula"
         case .snow: return "Snow"
         case .deepSea: return "Deep Sea"
+        case .liquidChrome: return "Liquid Chrome"
+        case .silk: return "Silk"
+        case .ringedPlanet: return "Ringed Planet"
+        case .glassOrb: return "Glass Orb"
         }
     }
 
@@ -36,11 +44,18 @@ enum LiveScene: String, CaseIterable, Identifiable, Codable {
         case .nebula: return "Slow clouds of dust and stars"
         case .snow: return "Snow drifting over the cover"
         case .deepSea: return "Sunlight rippling across a sea floor"
+        case .liquidChrome: return "Liquid metal that swells with the bass"
+        case .silk: return "Satin folds rippling on the beat"
+        case .ringedPlanet: return "A ringed world over dunes at dusk"
+        case .glassOrb: return "A glass sculpture bending the light"
         }
     }
 
     /// Scenes drawn from the cover image (the others only use its colors).
     var usesArtwork: Bool { self == .kaleidoscope || self == .rain || self == .snow }
+
+    /// Lit, shaded pieces: soft enough to draw at half size, and too costly at full size.
+    var isPainted: Bool { [.liquidChrome, .silk, .ringedPlanet, .glassOrb].contains(self) }
 }
 
 /// One live scene, with the line being sung over it.
@@ -94,6 +109,22 @@ struct LiveSceneView: View {
             artworkLayer(size: size)
                 .layerEffect(Shader(function: function, arguments: base),
                              maxSampleOffset: CGSize(width: size.width, height: size.height))
+        } else if scene.isPainted {
+            let half = CGSize(width: (size.width / 2).rounded(.up), height: (size.height / 2).rounded(.up))
+            let function: ShaderFunction = switch scene {
+            case .liquidChrome: library.humLiquidChrome
+            case .silk: library.humSilk
+            case .ringedPlanet: library.humRingedPlanet
+            default: library.humGlassOrb
+            }
+            let arguments: [Shader.Argument] = [.float2(Float(half.width), Float(half.height)), .float(time), .float(pulse), .float(bass)]
+            Rectangle()
+                .fill(.black)
+                .colorEffect(Shader(function: function, arguments: arguments + colors.map { .color($0) }))
+                .frame(width: half.width, height: half.height)
+                .drawingGroup()
+                .scaleEffect(2, anchor: .topLeading)
+                .frame(width: size.width, height: size.height, alignment: .topLeading)
         } else {
             let function: ShaderFunction = switch scene {
             case .inkBloom: library.humInkBloom

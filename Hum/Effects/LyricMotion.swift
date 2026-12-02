@@ -258,6 +258,11 @@ extension AnyTransition {
     static var lyricLine: AnyTransition {
         .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.08)), removal: .opacity.animation(.easeOut(duration: 0.13)))
     }
+
+    /// The same, except for styles that carry on across lines: they hand over by themselves.
+    static func lyricLine(_ kind: LyricEffectKind) -> AnyTransition {
+        kind.runsAcrossLines ? .identity : lyricLine
+    }
 }
 
 extension View {
