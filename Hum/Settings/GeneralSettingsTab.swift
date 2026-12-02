@@ -51,6 +51,12 @@ struct GeneralSettingsTab: View {
             }
 
             Section {
+                Toggle("Song surprises", isOn: $settings.songMoments)
+            } footer: {
+                Text("A few songs play a short scene over your screen. Turn this off to keep the screen as it is.")
+            }
+
+            Section {
                 Toggle("Safari videos in the island", isOn: $settings.safariVideos)
                 if settings.safariVideos {
                     HStack {

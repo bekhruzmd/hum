@@ -25,7 +25,7 @@ struct SleeveView: View {
                 let unreleased = state.map { environment.frankOcean.isUnreleased($0.track) } ?? false
                 ZStack {
                     TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !(animate && playing))) { timeline in
-                        let isBSide = state.map {
+                        let isBSide = environment.settings.songMoments && state.map {
                             FrankOcean.nightsPhase(for: $0.track, at: $0.interpolatedPosition(at: timeline.date)) == .bSide
                         } ?? false
                         ZStack {

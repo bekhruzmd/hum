@@ -30,6 +30,7 @@ final class AppEnvironment {
     private(set) lazy var windows = WindowManager(environment: self)
     private(set) lazy var island = IslandController(environment: self)
     private(set) lazy var beatGlow = BeatGlowController(environment: self)
+    private(set) lazy var frankMoments = FrankMomentsController(environment: self)
     private(set) lazy var desktop = DesktopController(environment: self)
     private(set) lazy var ticker = LyricsTicker(environment: self)
     private(set) lazy var screensaverFeed = ScreensaverFeedWriter(environment: self)
@@ -239,6 +240,7 @@ final class AppEnvironment {
         nowPlaying.start()
         island.start()
         beatGlow.start()
+        if !Self.isRunningTests { frankMoments.start() }
         desktop.start()
         idleScreen.start()
         lockScreen.start()

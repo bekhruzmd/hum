@@ -120,7 +120,7 @@ struct BeatGlowView: View {
                     ?? BeatPulse.value(lines: lines, time: lyricTime, isPlaying: nowPlaying.isPlaying && animate, followsLyrics: appearance.followsLyrics)
                 let shown = whileLocked ? 0 : flash.pulse(at: date)
                 let pulse = max(steady ? GlowAppearance.steadyPulse : music, shown)
-                let nights = nowPlaying.playbackState.flatMap { state in
+                let nights = !settings.songMoments ? nil : nowPlaying.playbackState.flatMap { state in
                     FrankOcean.nightsPhase(for: state.track, at: state.interpolatedPosition(at: date))
                 }
                 let effectiveSpeed = nights == .bSide ? appearance.speed * 0.48 : appearance.speed
@@ -131,7 +131,11 @@ struct BeatGlowView: View {
                 let edgeColor: RGB = switch nights {
                 case .daylight: FrankOcean.nightsDaylightColor
                 case .bSide: FrankOcean.nightsBSideColor
-                case .blackout, .none: appearance.color(for: nowPlaying.palette)
+                case .blackout, .none:
+                    // Unlocked by playing Blonde front to back: his green hair fading into warm skin.
+                    appearance.colorMode == .blonde
+                        ? LyricInk.mix(FrankOcean.blondeHairGreen, FrankOcean.blondeSkinTone, 0.5 + 0.5 * sin(date.timeIntervalSince(start) * 0.35))
+                        : appearance.color(for: nowPlaying.palette)
                 }
                 let effectiveIntensity = nights == .blackout ? 0 : settings.beatGlowIntensity
                 return EdgeLightFrame(

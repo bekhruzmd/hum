@@ -44,7 +44,7 @@ enum FrankOcean {
         "look at us, we're in love", "lava", "spaceman", "wake me up",
         "blasted", "denim", "golden girl", "acura integurl", "whip appeal",
         "blue whale", "4 tears", "no love", "bedtime story", "greedy love",
-        "static", "non-stop", "cayendo (sango remix)", "dear april (justice remix)",
+        "static", "non-stop",
         "come on world, you can't go!", "the weekend", "spaceman snippet"
     ]
 
@@ -160,6 +160,9 @@ final class FrankOceanStore {
         didSet { defaults.set(Array(manualReleased), forKey: Keys.manualReleased) }
     }
 
+    /// When Blonde was just finished front to back, for the moment that marks it. Not kept.
+    var ceremonyStart: Date?
+
     @ObservationIgnored private var currentTrack: Track?
     @ObservationIgnored private var accumulatedSeconds: TimeInterval = 0
     @ObservationIgnored private var lastPollDate: Date?
@@ -259,6 +262,7 @@ final class FrankOceanStore {
             if normalizedTitle == FrankOcean.blondeTracklist[blondeNextIndex] {
                 if blondeNextIndex + 1 >= FrankOcean.blondeTracklist.count {
                     blondeUnlocked = true
+                    ceremonyStart = date
                     blondeNextIndex = 0
                 } else {
                     blondeNextIndex += 1

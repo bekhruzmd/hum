@@ -59,6 +59,7 @@
 		42419159EEBDA77C42BB078C /* CinematicScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 676432FDFFD2CDCE8E51B4E9 /* CinematicScene.swift */; };
 		43DA82A65082B0D2DB0B271D /* DisplayEdgeGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 427C41D563A0C3BB6556F09A /* DisplayEdgeGeometry.swift */; };
 		459BC414D0B257CBB3E18EF1 /* StateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0DAC7457A1BCA5E296E6F8C /* StateView.swift */; };
+		4942AC4E140BD73A546D1598 /* FrankMoments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70EC9D312917AB1B0FD6B8BD /* FrankMoments.swift */; };
 		4B987D0ECE5B5CCA40D1CD1A /* BeatGlowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50126091163642362E34E3C7 /* BeatGlowController.swift */; };
 		4D76F4D76ED5096F89157B55 /* AuraView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72DE1D2953B5EDCECF5B69E3 /* AuraView.swift */; };
 		5219D9349A5DEBEE80411F88 /* LockScreenStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 989D370DB231814E990DE8D4 /* LockScreenStage.swift */; };
@@ -136,6 +137,7 @@
 		A30A81423CAC60749D285D88 /* FrankOceanViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70337A2BD81D325BB0D75FE4 /* FrankOceanViews.swift */; };
 		A69AE024C2CB608675CB30D3 /* ShortcutsSettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB3B7E6BCCA9F224607DF29D /* ShortcutsSettingsTab.swift */; };
 		A8110DAFAFA6CC6F0881448E /* LyricMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92D9C4F62107D1C9D774F1CC /* LyricMotion.swift */; };
+		A8165B9035D3F97E397EC968 /* Moments.metal in Sources */ = {isa = PBXBuildFile; fileRef = 786237AEA2DFDBC0CF82A4DF /* Moments.metal */; };
 		A97E174CDF9349F8B0109EDF /* ColorExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0870C801D9E4AEDD05D3AF63 /* ColorExtractor.swift */; };
 		AA3DF2B31CA713917CE8AD5F /* DiaryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36C6216A08E2954777DD79E4 /* DiaryStore.swift */; };
 		AA41B5DD20C95881698EC00D /* TypewriterEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = C47D4E0620D74779652D07A2 /* TypewriterEffect.swift */; };
@@ -341,11 +343,13 @@
 		6FED22C9CFD881B9A20E78C5 /* BlurredArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlurredArtwork.swift; sourceTree = "<group>"; };
 		702724CF6CA3A3FC88B28AD2 /* OutputDevices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutputDevices.swift; sourceTree = "<group>"; };
 		70337A2BD81D325BB0D75FE4 /* FrankOceanViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrankOceanViews.swift; sourceTree = "<group>"; };
+		70EC9D312917AB1B0FD6B8BD /* FrankMoments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrankMoments.swift; sourceTree = "<group>"; };
 		72255BDA2B66902988D97CDD /* MusicBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicBar.swift; sourceTree = "<group>"; };
 		72DE1D2953B5EDCECF5B69E3 /* AuraView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuraView.swift; sourceTree = "<group>"; };
 		736635D8923F8BDDEF90DC51 /* HumSaver.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HumSaver.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
 		75DD88E30272F9837DC7417C /* Lens.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Lens.metal; sourceTree = "<group>"; };
 		776D070219A09279C9E0DB1B /* SettingsComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsComponents.swift; sourceTree = "<group>"; };
+		786237AEA2DFDBC0CF82A4DF /* Moments.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Moments.metal; sourceTree = "<group>"; };
 		7CA4BDF9791E29BB1ECDD838 /* ScriptedSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptedSource.swift; sourceTree = "<group>"; };
 		7EF9E9001EE1EBF93999BC20 /* AppleScriptRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleScriptRunner.swift; sourceTree = "<group>"; };
 		7F6095E6D1F2DC9BD329B94D /* WindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowManager.swift; sourceTree = "<group>"; };
@@ -557,8 +561,10 @@
 		5CCD1AAC472A83654FA379F0 /* EasterEggs */ = {
 			isa = PBXGroup;
 			children = (
+				70EC9D312917AB1B0FD6B8BD /* FrankMoments.swift */,
 				DFF8BED3469D91607090261E /* FrankOcean.swift */,
 				70337A2BD81D325BB0D75FE4 /* FrankOceanViews.swift */,
+				786237AEA2DFDBC0CF82A4DF /* Moments.metal */,
 			);
 			path = EasterEggs;
 			sourceTree = "<group>";
@@ -1092,6 +1098,7 @@
 				EBB75DA55C775255FF131524 /* FeatureSettingsPages.swift in Sources */,
 				6C87A41C07540B446D339E7F /* FisheyeEffect.swift in Sources */,
 				3FB8DC8EEAF917D229A16BAC /* FlowLayout.swift in Sources */,
+				4942AC4E140BD73A546D1598 /* FrankMoments.swift in Sources */,
 				B5EB5175D3297BA45714E39F /* FrankOcean.swift in Sources */,
 				A30A81423CAC60749D285D88 /* FrankOceanViews.swift in Sources */,
 				29B96AECC4B5FCFEF1DA5C3E /* GeneralSettingsTab.swift in Sources */,
@@ -1141,6 +1148,7 @@
 				788696B4910133FC688D1589 /* LyricsTicker.swift in Sources */,
 				1B756C8A468112E0F418407F /* LyricsWindowView.swift in Sources */,
 				71C3F40837E60B6AC1F626DA /* MenuBarContent.swift in Sources */,
+				A8165B9035D3F97E397EC968 /* Moments.metal in Sources */,
 				E7BC666F7C898433CF62A738 /* MonochromeArtwork.swift in Sources */,
 				D3EC6B26E73F4A33C6D0AEE1 /* MoreLyricEffects.swift in Sources */,
 				5B1B483CDEF8646AB2C432DE /* MusicBar.swift in Sources */,
@@ -1226,7 +1234,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = HumSafari/HumSafari.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = HumSafari/Info.plist;
@@ -1235,7 +1243,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.8;
+				MARKETING_VERSION = 0.2.9;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yourname.hum.safari;
 				PRODUCT_NAME = HumSafari;
 				SDKROOT = macosx;
@@ -1248,7 +1256,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = HumSaver/Info.plist;
@@ -1256,7 +1264,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.8;
+				MARKETING_VERSION = 0.2.9;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yourname.hum.saver;
 				PRODUCT_MODULE_NAME = HumSaver;
 				PRODUCT_NAME = Hum;
@@ -1271,7 +1279,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = HumSafari/HumSafari.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = HumSafari/Info.plist;
@@ -1280,7 +1288,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.8;
+				MARKETING_VERSION = 0.2.9;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yourname.hum.dev.safari;
 				PRODUCT_NAME = HumSafari;
 				SDKROOT = macosx;
@@ -1311,7 +1319,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Hum/Hum.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Hum/Info.plist;
@@ -1319,7 +1327,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.8;
+				MARKETING_VERSION = 0.2.9;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yourname.hum.dev;
 				PRODUCT_NAME = Hum;
 				SDKROOT = macosx;
@@ -1331,7 +1339,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = HumSaver/Info.plist;
@@ -1339,7 +1347,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.8;
+				MARKETING_VERSION = 0.2.9;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yourname.hum.saver;
 				PRODUCT_MODULE_NAME = HumSaver;
 				PRODUCT_NAME = Hum;
@@ -1355,7 +1363,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Hum/Hum.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Hum/Info.plist;
@@ -1363,7 +1371,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.8;
+				MARKETING_VERSION = 0.2.9;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yourname.hum;
 				PRODUCT_NAME = Hum;
 				SDKROOT = macosx;

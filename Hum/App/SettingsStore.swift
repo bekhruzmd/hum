@@ -76,6 +76,8 @@ final class SettingsStore {
     var lockScreenClock: ClockFace { didSet { defaults.set(lockScreenClock.rawValue, forKey: "lockScreenClock") } }
     /// Volume and brightness changes shown in the island.
     var islandLevels: Bool { didSet { defaults.set(islandLevels, forKey: "islandLevels") } }
+    /// Little scenes some songs play over the screen. On unless turned off.
+    var songMoments: Bool { didSet { defaults.set(songMoments, forKey: "songMoments") } }
     /// Desktop lyrics in a chosen colour instead of the album's.
     var desktopLyricsCustomColor: Bool { didSet { defaults.set(desktopLyricsCustomColor, forKey: "desktopLyricsCustomColor") } }
     var desktopLyricsColor: RGB {
@@ -203,6 +205,7 @@ final class SettingsStore {
         lockScreenClock = ClockFace(rawValue: defaults.string(forKey: "lockScreenClock") ?? "") ?? .none
         // Global key monitoring is optional and only starts when enabled.
         islandLevels = defaults.object(forKey: "islandLevels") as? Bool ?? false
+        songMoments = defaults.object(forKey: "songMoments") as? Bool ?? true
         desktopLyricsCustomColor = defaults.bool(forKey: "desktopLyricsCustomColor")
         desktopLyricsColor = defaults.data(forKey: "desktopLyricsColor").flatMap { try? JSONDecoder().decode(RGB.self, from: $0) }
             ?? RGB(r: 1, g: 0.8, b: 0.4)

@@ -21,10 +21,13 @@ struct DiarySettingsPage: View {
                     Text("Play some music: songs you listen to for 30 seconds (or half their length) show up here.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
+                // Only for people who play him; and left unexplained.
+                if plays.contains(where: { FrankOcean.isFrank($0.artist) }) {
                 LabeledContent("Days since Blonde") {
                     Text("\(FrankOcean.daysSinceBlonde())")
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                }
                 }
             } header: { Text("This week") } footer: { Text("The diary never leaves your Mac.") }
             if !recap.topSongs.isEmpty {
