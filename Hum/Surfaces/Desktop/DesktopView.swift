@@ -83,7 +83,7 @@ struct DesktopView: View {
             case .lyrics:
                 DesktopLyricsView(environment: environment, animate: animate, size: proxy.size)
             case .cinematic:
-                CinematicScene(data: environment.cinematicData(wrapsIsland: true), animate: animate)
+                CinematicScene(data: environment.cinematicData(wrapsIsland: true, showsPlayerBar: false), animate: animate)
             case .sleeve:
                 SleeveView(environment: environment, animate: animate, size: proxy.size)
             case .aura:

@@ -67,7 +67,7 @@ final class AppEnvironment {
     /// views calling this re-render when the track, artwork or lyrics change.
     /// - Parameter wrapsIsland: for surfaces drawn beneath the island (the desktop), so the edge
     ///   light wraps the island instead of running under it. The idle scene covers the island.
-    func cinematicData(wrapsIsland: Bool = false) -> CinematicSceneData {
+    func cinematicData(wrapsIsland: Bool = false, showsPlayerBar: Bool? = nil) -> CinematicSceneData {
         let state = nowPlaying.playbackState
         return CinematicSceneData(
             track: state.map { SceneTrackInfo(title: $0.track.title, artist: $0.track.artist, album: $0.track.album, duration: $0.track.duration) },
@@ -78,7 +78,7 @@ final class AppEnvironment {
             look: settings.cinematicLook,
             edgeGlow: settings.cinematicEdgeGlow,
             glowAppearance: settings.glowAppearance,
-            showsPlayerBar: settings.idlePlayerBar,
+            showsPlayerBar: showsPlayerBar ?? settings.idlePlayerBar,
             edgeCutout: wrapsIsland ? islandOutline.cutout : nil,
             playerBottomInset: settings.playerBottomInset,
             glassAppearance: settings.glassAppearance,
