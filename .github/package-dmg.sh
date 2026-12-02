@@ -26,7 +26,6 @@ trap cleanup EXIT
 ditto "$stage_dir/." "$mount_dir/"
 osascript .github/layout-dmg.applescript "$volume_name" "$mount_dir/.background/install.png"
 
-bless --folder "$mount_dir" --openfolder "$mount_dir"
 sync
 sleep 2
 hdiutil detach "$mount_dir"
