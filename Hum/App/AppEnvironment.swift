@@ -25,6 +25,7 @@ final class AppEnvironment {
     let wallpaper = WallpaperStore()
     let levels = SystemLevels()
     let diary = DiaryStore()
+    let frankOcean = FrankOceanStore()
     private var diaryTimer: Timer?
     private(set) lazy var windows = WindowManager(environment: self)
     private(set) lazy var island = IslandController(environment: self)
@@ -268,7 +269,11 @@ final class AppEnvironment {
             ScreensaverInstaller.updateIfInstalled()
             diary.start()
             diaryTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.diary.update(playbackState: self?.nowPlaying.playbackState) }
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.diary.update(playbackState: self.nowPlaying.playbackState)
+                    self.frankOcean.update(playbackState: self.nowPlaying.playbackState)
+                }
             }
         }
         if settings.hasCompletedOnboarding && settings.tourVersion < WhatsNewView.version {

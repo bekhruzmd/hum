@@ -568,9 +568,16 @@ private struct IslandPlayerPage: View {
     var body: some View {
         let nowPlaying = environment.nowPlaying
         let transport = size.transportSizes
+        let unreleased = environment.frankOcean.isUnreleased(state.track)
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                ArtworkView(image: nowPlaying.artworkImage, size: size.artworkSize, cornerRadius: size.artworkSize * 0.2)
+                Group {
+                    if unreleased {
+                        WhiteLabelArtwork(title: state.track.title, size: size.artworkSize, cornerRadius: size.artworkSize * 0.2)
+                    } else {
+                        ArtworkView(image: nowPlaying.artworkImage, size: size.artworkSize, cornerRadius: size.artworkSize * 0.2)
+                    }
+                }
                     .shadow(color: .black.opacity(state.isPlaying ? 0.35 : 0.15), radius: 6, y: 3)
                     // Paused: the cover settles back a little, like a record lifted off.
                     .scaleEffect(state.isPlaying ? 1 : 0.9)
@@ -578,15 +585,21 @@ private struct IslandPlayerPage: View {
                     .animation(.spring(response: 0.4, dampingFraction: 0.8), value: state.isPlaying)
                     .onTapGesture { environment.windows.showCover() }
                     // Drag the cover out onto the desktop or into another app as a PNG.
-                    .onDrag { ArtworkDrag.provider(for: nowPlaying.artworkImage, title: state.track.title) }
+                    .onDrag { ArtworkDrag.provider(for: unreleased ? nil : nowPlaying.artworkImage, title: state.track.title) }
                     .help("Drag the cover out to keep it")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.track.title)
                         .font(.system(size: size.titleSize, weight: .bold))
                         .foregroundStyle(.primary)
-                    Text(state.track.artist)
-                        .font(.system(size: size.titleSize - 2, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.9))
+                    if FrankOcean.isFrank(state.track.artist) && FrankOcean.isBlondeAlbum(state.track.album) {
+                        BlondeSpellingLabel(artist: state.track.artist)
+                            .font(.system(size: size.titleSize - 2, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.9))
+                    } else {
+                        Text(state.track.artist)
+                            .font(.system(size: size.titleSize - 2, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.9))
+                    }
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -614,6 +627,12 @@ private struct IslandPlayerPage: View {
             }
 
             IslandProgress(state: state, animate: environment.renderGate.canAnimate) { nowPlaying.seek(to: $0) }
+                .overlay(alignment: .top) {
+                    if FrankOcean.isNikes(state.track) {
+                        NikesProgressStripes(animate: state.isPlaying && environment.renderGate.canAnimate)
+                            .padding(.top, 2)
+                    }
+                }
                 .padding(.top, 12)
                 .modifier(GlassLegibility())
 
@@ -640,6 +659,13 @@ private struct IslandPlayerPage: View {
         .padding(.horizontal, 22)
         .padding(.top, 6)
         .padding(.bottom, 12)
+        .contextMenu {
+            if FrankOcean.isFrank(state.track.artist) || unreleased {
+                Button(unreleased ? "Mark as released" : "It's unreleased") {
+                    environment.frankOcean.toggleManualUnreleased(title: state.track.title, artist: state.track.artist)
+                }
+            }
+        }
     }
 
     /// The bottom-left button: repeat, shuffle, like or nothing (Settings → Island).

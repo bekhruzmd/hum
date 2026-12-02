@@ -197,6 +197,7 @@ enum GlowColorMode: String, CaseIterable, Identifiable, Codable, Sendable {
     case album
     case custom
     case spectrum
+    case blonde
 
     var id: String { rawValue }
 
@@ -205,6 +206,7 @@ enum GlowColorMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .album: return "Album"
         case .custom: return "Custom"
         case .spectrum: return "Spectrum"
+        case .blonde: return "Blonde"
         }
     }
 }
@@ -296,9 +298,16 @@ struct GlowAppearance: Codable, Equatable, Sendable {
     /// The light's own energy when it doesn't follow the music.
     static let steadyPulse = 0.45
 
+    static let blondeHairGreen = RGB(r: 0.23, g: 0.65, b: 0.38)
+    static let blondeSkinTone = RGB(r: 0.89, g: 0.72, b: 0.59)
+
     /// The solid color to use with `palette` (spectrum is computed in the shader).
     func color(for palette: AlbumPalette) -> RGB {
-        colorMode == .custom ? customColor : palette.dominantGlowColor
+        switch colorMode {
+        case .custom: return customColor
+        case .blonde: return Self.blondeHairGreen
+        case .album, .spectrum: return palette.dominantGlowColor
+        }
     }
 }
 

@@ -5,6 +5,7 @@ import SwiftUI
 struct DiarySettingsPage: View {
     let environment: AppEnvironment
     @State private var plays: [Play] = []
+    @State private var showingNonexistentAlert = false
 
     var body: some View {
         SettingsPageScaffold(page: .diary) {
@@ -20,16 +21,22 @@ struct DiarySettingsPage: View {
                     Text("Play some music: songs you listen to for 30 seconds (or half their length) show up here.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
+                LabeledContent("Days since Blonde") {
+                    Text("\(FrankOcean.daysSinceBlonde())")
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
             } header: { Text("This week") } footer: { Text("The diary never leaves your Mac.") }
             if !recap.topSongs.isEmpty {
                 Section("Top songs this week") {
                     ForEach(Array(recap.topSongs.enumerated()), id: \.offset) { rank, song in
-                        row(rank + 1, song.title, song.artist, "\(song.count)×")
+                        let unreleased = environment.frankOcean.isUnreleased(title: song.title, artist: song.artist)
+                        row(rank + 1, song.title, song.artist, "\(song.count)×", redacted: unreleased)
                     }
                 }
                 Section("Top artists this week") {
                     ForEach(Array(recap.topArtists.enumerated()), id: \.offset) { rank, artist in
-                        row(rank + 1, artist.name, nil, "\(artist.minutes) min")
+                        row(rank + 1, artist.name, nil, "\(artist.minutes) min", redacted: false)
                     }
                 }
             }
@@ -38,18 +45,43 @@ struct DiarySettingsPage: View {
                     Text("Nothing yet.").foregroundStyle(.secondary)
                 }
                 ForEach(plays.prefix(25), id: \.persistentModelID) { play in
+                    let unreleased = environment.frankOcean.isUnreleased(title: play.title, artist: play.artist)
                     LabeledContent {
                         Text(play.startedAt.formatted(.relative(presentation: .named))).foregroundStyle(.secondary)
                     } label: {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(play.title).lineLimit(1)
+                            if unreleased {
+                                RedactedSongTitle(title: play.title)
+                            } else {
+                                Text(play.title).lineLimit(1)
+                            }
                             Text(play.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    .contextMenu {
+                        if unreleased {
+                            Button("Song Info") { showingNonexistentAlert = true }
+                            Button("Share") { showingNonexistentAlert = true }
+                        }
+                        if FrankOcean.isFrank(play.artist) || unreleased {
+                            Button(unreleased ? "Mark as released" : "It's unreleased") {
+                                environment.frankOcean.toggleManualUnreleased(title: play.title, artist: play.artist)
+                            }
                         }
                     }
                 }
             }
+            if !environment.frankOcean.vaultEntries.isEmpty {
+                DiaryVaultSection(entries: environment.frankOcean.vaultEntries)
+            }
+            if environment.frankOcean.staircaseSteps > 0 {
+                DiaryStaircaseSection(steps: environment.frankOcean.staircaseSteps, maxSteps: FrankOceanStore.maxStaircaseSteps)
+            }
         }
         .onAppear(perform: load)
+        .alert("This song doesn't exist.", isPresented: $showingNonexistentAlert) {
+            Button("OK", role: .cancel) {}
+        }
     }
 
     private func load() {
@@ -67,11 +99,15 @@ struct DiarySettingsPage: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func row(_ rank: Int, _ title: String, _ subtitle: String?, _ trailing: String) -> some View {
+    private func row(_ rank: Int, _ title: String, _ subtitle: String?, _ trailing: String, redacted: Bool = false) -> some View {
         HStack(spacing: 10) {
             Text("\(rank)").font(.system(size: 13, weight: .bold)).foregroundStyle(.secondary).frame(width: 18)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).lineLimit(1)
+                if redacted {
+                    RedactedSongTitle(title: title)
+                } else {
+                    Text(title).lineLimit(1)
+                }
                 if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer()

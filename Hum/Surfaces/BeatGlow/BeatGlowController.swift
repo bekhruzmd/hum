@@ -120,16 +120,26 @@ struct BeatGlowView: View {
                     ?? BeatPulse.value(lines: lines, time: lyricTime, isPlaying: nowPlaying.isPlaying && animate, followsLyrics: appearance.followsLyrics)
                 let shown = whileLocked ? 0 : flash.pulse(at: date)
                 let pulse = max(steady ? GlowAppearance.steadyPulse : music, shown)
+                let nights = nowPlaying.playbackState.flatMap { state in
+                    FrankOcean.nightsPhase(for: state.track, at: state.interpolatedPosition(at: date))
+                }
+                let effectiveSpeed = nights == .bSide ? appearance.speed * 0.48 : appearance.speed
                 let line = animate
-                    ? motion.advance(to: date, speed: appearance.speed, beat: steady ? shown : max(shown, heard?.beat ?? max(0, pulse - 0.2)),
+                    ? motion.advance(to: date, speed: effectiveSpeed, beat: steady ? shown : max(shown, heard?.beat ?? max(0, pulse - 0.2)),
                                      energy: max(shown, steady ? 0.5 : heard.map { loudness.scaled($0.loudness, at: date) } ?? pulse), response: appearance.response)
                     : LineLight(lead: 0.9, length: 0.36, width: 1)
+                let edgeColor: RGB = switch nights {
+                case .daylight: FrankOcean.nightsDaylightColor
+                case .bSide: FrankOcean.nightsBSideColor
+                case .blackout, .none: appearance.color(for: nowPlaying.palette)
+                }
+                let effectiveIntensity = nights == .blackout ? 0 : settings.beatGlowIntensity
                 return EdgeLightFrame(
                     contour: display.resolved(settings.displayEdgeProfiles[display.id] ?? .init(), in: proxy.size,
                                               cutoutOverride: environment.islandOutline.cutout),
                     time: reduceMotion ? 0 : date.timeIntervalSince(start),
-                    intensity: settings.beatGlowIntensity,
-                    color: appearance.color(for: nowPlaying.palette),
+                    intensity: effectiveIntensity,
+                    color: edgeColor,
                     appearance: appearance,
                     pulse: pulse,
                     line: line

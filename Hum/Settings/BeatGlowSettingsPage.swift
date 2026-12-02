@@ -170,6 +170,14 @@ private struct GlowColorRow: View {
                 fill: AnyShapeStyle(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center))) {
                 appearance.colorMode = .spectrum
             }
+            if AppEnvironment.shared.frankOcean.blondeUnlocked || appearance.colorMode == .blonde {
+                dot("Blonde", selected: appearance.colorMode == .blonde,
+                    fill: AnyShapeStyle(LinearGradient(
+                        colors: [GlowAppearance.blondeHairGreen.color, GlowAppearance.blondeSkinTone.color],
+                        startPoint: .topLeading, endPoint: .bottomTrailing))) {
+                    appearance.colorMode = .blonde
+                }
+            }
             Spacer(minLength: 0)
             ColorPicker("Another color", selection: Binding(get: { appearance.customColor.color }, set: {
                 appearance.colorMode = .custom

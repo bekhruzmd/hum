@@ -22,15 +22,36 @@ struct SleeveView: View {
                 Color.black
             }
             VStack(spacing: cover * 0.08) {
+                let unreleased = state.map { environment.frankOcean.isUnreleased($0.track) } ?? false
                 ZStack {
                     TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !(animate && playing))) { timeline in
-                        Vinyl(artwork: nowPlaying.artworkImage, diameter: cover * 0.94)
-                            .rotationEffect(.degrees(rotation.advance(to: timeline.date, playing: playing && animate)))
+                        let isBSide = state.map {
+                            FrankOcean.nightsPhase(for: $0.track, at: $0.interpolatedPosition(at: timeline.date)) == .bSide
+                        } ?? false
+                        ZStack {
+                            if unreleased {
+                                ZStack {
+                                    Circle().fill(Color(white: 0.10))
+                                    WhiteLabelArtwork(title: state?.track.title ?? "", size: cover * 0.34, isCircular: true)
+                                }
+                                .frame(width: cover * 0.94, height: cover * 0.94)
+                            } else {
+                                Vinyl(artwork: nowPlaying.artworkImage, diameter: cover * 0.94)
+                            }
+                        }
+                        .rotationEffect(.degrees(rotation.advance(to: timeline.date, playing: playing && animate)))
+                        .rotation3DEffect(.degrees(isBSide ? 180 : 0), axis: (x: 0, y: 1, z: 0))
+                        .animation(.spring(response: 0.75, dampingFraction: 0.8), value: isBSide)
                     }
                     .offset(x: playing ? cover * 0.5 : cover * 0.18)
                     .animation(.spring(response: 0.9, dampingFraction: 0.85), value: playing)
-                    ArtworkView(image: nowPlaying.artworkImage, size: cover, cornerRadius: cover * 0.015)
-                        .shadow(color: .black.opacity(0.45), radius: cover * 0.06, x: cover * 0.02, y: cover * 0.03)
+                    if unreleased {
+                        WhiteLabelArtwork(title: state?.track.title ?? "", size: cover, cornerRadius: cover * 0.015)
+                            .shadow(color: .black.opacity(0.45), radius: cover * 0.06, x: cover * 0.02, y: cover * 0.03)
+                    } else {
+                        ArtworkView(image: nowPlaying.artworkImage, size: cover, cornerRadius: cover * 0.015)
+                            .shadow(color: .black.opacity(0.45), radius: cover * 0.06, x: cover * 0.02, y: cover * 0.03)
+                    }
                 }
                 .offset(x: -cover * 0.25)
                 if let state {
