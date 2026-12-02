@@ -24,15 +24,23 @@ struct ConstellationEffect: LyricEffect {
                         .tag(index)
                 }
                 if let current {
-                    Text(words[current].text)
-                        .font(.system(size: context.fontSize * 0.85, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.primary)
-                        .tag(ConstellationRenderer.bigWordTag)
-                    if current > 0 {
-                        Text(words[current - 1].text)
-                            .font(.system(size: context.fontSize * 0.85, weight: .heavy, design: .rounded))
+                    ZStack {
+                        Text(words[current].text)
                             .foregroundStyle(.primary)
-                            .tag(ConstellationRenderer.lastWordTag)
+                        Text(words[current].text)
+                            .foregroundStyle(ink.opacity(0.55))
+                    }
+                    .font(.system(size: context.fontSize * 0.92, weight: .heavy, design: .rounded))
+                    .tag(ConstellationRenderer.bigWordTag)
+                    if current > 0 {
+                        ZStack {
+                            Text(words[current - 1].text)
+                                .foregroundStyle(.primary)
+                            Text(words[current - 1].text)
+                                .foregroundStyle(ink.opacity(0.55))
+                        }
+                        .font(.system(size: context.fontSize * 0.92, weight: .heavy, design: .rounded))
+                        .tag(ConstellationRenderer.lastWordTag)
                     }
                 }
             }
@@ -44,8 +52,8 @@ struct ConstellationEffect: LyricEffect {
 }
 
 extension ConstellationEffect {
-    /// Lines per sky: a new sky starts with every fourth line.
-    static let verse = 4
+    /// Lines per sky: a new sky starts every two lines so constellations stay compact and readable.
+    static let verse = 2
 
     /// The verse this line belongs to, as one line whose words are all the verse's words. It's
     /// the same for every line of the verse, so the stars stay where they are as it goes on.
@@ -237,62 +245,65 @@ struct ConstellationLayout {
             }
         }
 
-        // Diverse vertical motion archetypes: climbing up, plunging down, peaks, valleys, celestial arcs
+        // Diverse up, down, back-up, back-down archetypes: double waves, multi-peaks, valleys, cascades
         let archetype = Int(rng.next(in: 0...4.99))
         var rawY: [CGFloat] = []
 
         switch archetype {
         case 0:
-            // Sinusoidal wave (climbing up, swooping into valleys)
-            let freq = Double(rng.next(in: 2.5...5.0))
+            // Multi-turn wave (up, down, back-up, back-down)
+            let cycles = Double(rng.next(in: 1.4...2.4))
             let phase = Double(rng.next(in: 0...6.28))
-            let amp = CGFloat(rng.next(in: 0.24...0.38))
+            let amp = CGFloat(rng.next(in: 0.28...0.38))
             for i in 0..<count {
                 let t = Double(i) / Double(count - 1)
-                let y = 0.5 + amp * CGFloat(sin(t * freq + phase))
+                let y = 0.5 + amp * CGFloat(sin(t * cycles * 2 * .pi + phase))
                 rawY.append(max(0.12, min(0.88, y)))
             }
         case 1:
-            // Vault / Celestial Arc (soaring peak or deep celestial cradle)
-            let invert = rng.next(in: 0...1) > 0.5
-            let peak = CGFloat(rng.next(in: 0.28...0.42)) * (invert ? -1 : 1)
-            let tilt = CGFloat(rng.next(in: -0.15...0.15))
+            // Double arch / M-or-W bounce (up, down, back-up, back-down)
+            let invert: CGFloat = rng.next(in: 0...1) > 0.5 ? -1 : 1
+            let amp = CGFloat(rng.next(in: 0.26...0.36)) * invert
             for i in 0..<count {
                 let t = CGFloat(i) / CGFloat(count - 1)
-                let arc = 4 * t * (1 - t) * peak
-                let y = 0.5 + arc + (t - 0.5) * tilt
+                let wave = sin(t * .pi * 2.5) * amp
+                let y = 0.5 + wave
                 rawY.append(max(0.12, min(0.88, y)))
             }
         case 2:
-            // Ridge & Valley (alternating dynamic ascents and descents)
-            let base = CGFloat(rng.next(in: 0.45...0.55))
-            let height = CGFloat(rng.next(in: 0.25...0.38))
+            // Ridge & Valley (alternating ascents and descents with organic variation)
+            let base = CGFloat(rng.next(in: 0.46...0.54))
+            let height = CGFloat(rng.next(in: 0.22...0.36))
             for i in 0..<count {
                 let sign: CGFloat = (i % 2 == 0) ? -1 : 1
-                let noise = CGFloat(rng.next(in: -0.06...0.06))
+                let noise = CGFloat(rng.next(in: -0.09...0.09))
                 let y = base + sign * height + noise
                 rawY.append(max(0.12, min(0.88, y)))
             }
         case 3:
-            // Stepping stairway with plateaus
-            var curY = CGFloat(rng.next(in: 0.2...0.8))
-            let dir: CGFloat = curY > 0.5 ? -1 : 1
+            // Up-then-down-then-up random walk with strong vertical turns
+            var curY: CGFloat = CGFloat(rng.next(in: 0.25...0.75))
+            var dir: CGFloat = curY > 0.5 ? -1 : 1
             for i in 0..<count {
-                if i > 0 && rng.next(in: 0...1) > 0.3 {
-                    curY += dir * CGFloat(rng.next(in: 0.08...0.22))
-                    curY = max(0.15, min(0.85, curY))
+                if i > 0 {
+                    if rng.next(in: 0...1) > 0.45 { dir *= -1 }
+                    curY += dir * CGFloat(rng.next(in: 0.14...0.30))
+                    if curY < 0.14 { curY = 0.14; dir = 1 }
+                    if curY > 0.86 { curY = 0.86; dir = -1 }
                 }
                 rawY.append(curY)
             }
         default:
-            // Bounded organic walk (smooth dynamic up, down, forward)
-            var curY: CGFloat = CGFloat(rng.next(in: 0.35...0.65))
-            for _ in 0..<count {
-                let delta = CGFloat(rng.next(in: -0.28...0.28))
-                // Spring force to keep stars within comfortable celestial bounds
-                let spring = (0.5 - curY) * 0.4
-                curY = max(0.12, min(0.88, curY + delta + spring))
-                rawY.append(curY)
+            // Vault / Celestial Arc with mid-span dip or crest
+            let invert = rng.next(in: 0...1) > 0.5
+            let peak = CGFloat(rng.next(in: 0.28...0.40)) * (invert ? -1 : 1)
+            let tilt = CGFloat(rng.next(in: -0.18...0.18))
+            for i in 0..<count {
+                let t = CGFloat(i) / CGFloat(count - 1)
+                let arc = 4 * t * (1 - t) * peak
+                let ripple = CGFloat(sin(Double(t) * .pi * 3)) * 0.10
+                let y = 0.5 + arc + (t - 0.5) * tilt + ripple
+                rawY.append(max(0.12, min(0.88, y)))
             }
         }
 
@@ -369,7 +380,9 @@ struct ConstellationLayout {
             if count <= 1 {
                 pts = [CGPoint(x: 0.5, y: 0.5)]
             } else {
-                // Sample along the authentic constellation's anchor stars with forward-only progression
+                // Mix the iconic constellation silhouette with organic up/down variation and optional flip.
+                let flip = rng.next(in: 0...1) > 0.5
+                let bendAmp = CGFloat(rng.next(in: -0.09...0.09))
                 for i in 0..<count {
                     let t = Double(i) / Double(count - 1)
                     let vIdx = t * Double(m - 1)
@@ -379,10 +392,11 @@ struct ConstellationLayout {
                     let p0 = def.anchors[i0]
                     let p1 = def.anchors[i1]
                     let x = p0.x + (p1.x - p0.x) * frac
-                    let y = p0.y + (p1.y - p0.y) * frac
-                    // Subtle organic vertical variance per line so repeated constellations breathe uniquely
-                    let wobble = CGFloat(rng.next(in: -0.04...0.04))
-                    pts.append(CGPoint(x: x, y: max(0.08, min(0.92, y + wobble))))
+                    let baseY = p0.y + (p1.y - p0.y) * frac
+                    let orientedY = flip ? (1 - baseY) : baseY
+                    let arcBend = sin(frac * .pi) * bendAmp
+                    let wobble = CGFloat(rng.next(in: -0.06...0.06))
+                    pts.append(CGPoint(x: x, y: max(0.08, min(0.92, orientedY + arcBend + wobble))))
                 }
             }
             rawPoints = pts
@@ -422,10 +436,10 @@ struct ConstellationLayout {
             let spanX = max(0.001, maxX - minX)
             let spanY = max(0.001, maxY - minY)
 
-            // Fill 80% to 94% of the usable width and 75% to 88% of the height
-            let fillFactorX: CGFloat = min(0.94, max(0.78, 0.70 + CGFloat(count) * 0.035))
+            // Give words generous horizontal and vertical breathing room without stretching edge-to-edge.
+            let fillFactorX: CGFloat = min(0.86, max(0.58, 0.48 + CGFloat(count) * 0.035))
             let targetSpanX = usableWidth * fillFactorX
-            let targetSpanY = usableHeight * 0.82
+            let targetSpanY = usableHeight * 0.84
 
             let scaleX = targetSpanX / spanX
             let scaleY = targetSpanY / spanY
@@ -535,6 +549,12 @@ struct ConstellationRenderer {
             }
         }
         var labelBounds: [CGRect] = []
+        if let current, layout.stars.indices.contains(current) {
+            let point = layout.point(for: current, time: context.time)
+            if let activeBox = wordBounds(Self.bigWordTag, at: point, canvas: canvas) {
+                labelBounds.append(activeBox.insetBy(dx: -font * 0.16, dy: -font * 0.12))
+            }
+        }
         for (index, star) in layout.stars.enumerated() {
             let appear = appearance(of: index)
             guard appear > 0 else { continue }
@@ -545,34 +565,35 @@ struct ConstellationRenderer {
             let radius = font * 0.12 * pop * star.sizeMultiplier * twinkle
             dot(at: pt, radius: radius, alpha: min(1, appear * 2), canvas: &canvas)
             if index != current {
-                label(index, at: star.basePoint, alpha: min(0.75, appear * 1.5), occupied: &labelBounds, canvas: &canvas)
+                label(index, at: pt, alpha: min(0.92, appear * 1.8), occupied: &labelBounds, canvas: &canvas)
             }
         }
         if let current, layout.stars.indices.contains(current) {
             let point = layout.point(for: current, time: context.time)
             let appear = appearance(of: current)
             let origin = current > 0 ? layout.point(for: current - 1, time: context.time) : point
-            let travel = ease(min(1, appear * 1.8))
+            let travel = LyricMotion.settle(min(1, appear * 2.2))
             let focus = CGPoint(x: origin.x + (point.x - origin.x) * travel,
                                 y: origin.y + (point.y - origin.y) * travel)
             ring(at: point, age: context.age(current), canvas: &canvas)
-            reticle(at: focus, appear: max(0.65, appear), canvas: &canvas)
+            reticle(at: focus, appear: max(0.72, appear), canvas: &canvas)
             if current > 0 {
-                let gone = LyricMotion.smooth(context.age(current) / 0.16)
-                if gone < 1 { word(Self.lastWordTag, scale: 1 - 0.2 * gone, lift: font * 0.2 * gone, opacity: 1 - gone, soft: font * 0.1 * gone,
+                let gone = LyricMotion.smooth(context.age(current) / 0.12)
+                if gone < 1 { word(Self.lastWordTag, scale: 1 - 0.18 * gone, lift: font * 0.18 * gone, opacity: 1 - gone, soft: font * 0.08 * gone,
                                    at: layout.point(for: current - 1, time: context.time), canvas: &canvas) }
             }
             let age = context.age(current)
-            word(Self.bigWordTag, scale: 1.1 - 0.1 * LyricMotion.place(age / 0.4), lift: -font * 0.14 * (1 - LyricMotion.settle(age / 0.3)),
-                 opacity: LyricMotion.clamp(age / 0.08), soft: font * 0.13 * (1 - LyricMotion.settle(age / 0.18)), at: point, canvas: &canvas)
+            let snap = LyricMotion.settle(age / 0.18)
+            word(Self.bigWordTag, scale: 1.12 - 0.12 * snap, lift: -font * 0.12 * (1 - snap),
+                 opacity: LyricMotion.clamp(age / 0.055), soft: font * 0.10 * (1 - LyricMotion.settle(age / 0.12)), at: point, canvas: &canvas)
         }
     }
 
-    /// Fast phrases complete their reveal before the next word arrives.
+    /// Fast phrases complete their reveal quickly and settle smoothly before the next word arrives.
     private func appearance(of index: Int) -> Double {
         let word = context.line.words[index]
-        let duration = min(0.22, max(0.06, (word.end - word.start) * 0.45))
-        return min(1, max(0, (context.time - word.start) / duration))
+        let duration = min(0.14, max(0.045, (word.end - word.start) * 0.35))
+        return LyricMotion.settle(min(1, max(0, (context.time - word.start) / duration)))
     }
 
     private func ease(_ t: Double) -> Double {
@@ -600,38 +621,84 @@ struct ConstellationRenderer {
                     with: .radialGradient(Gradient(colors: [light.opacity(0.5 * alpha), .clear]),
                                           center: point, startRadius: 0, endRadius: radius * 2.5))
         canvas.fill(Path(ellipseIn: rect), with: .color(ink.opacity(alpha)))
+        if alpha > 0.4 {
+            var glint = canvas
+            glint.translateBy(x: point.x, y: point.y)
+            glint.fill(Self.fourPointStar(radius: radius * 1.65, inner: radius * 0.32),
+                       with: .color(ink.opacity(alpha * 0.85)))
+        }
     }
 
     private func label(_ index: Int, at point: CGPoint, alpha: Double, occupied: inout [CGRect], canvas: inout GraphicsContext) {
         guard let symbol = canvas.resolveSymbol(id: index) else { return }
-        let bounds = CGRect(x: point.x - symbol.size.width / 2, y: point.y + font * 0.3,
-                            width: symbol.size.width, height: symbol.size.height)
-        let padded = bounds.insetBy(dx: -font * 0.12, dy: -font * 0.08)
-        // The full line remains below the constellation; omit crowded decorative labels.
-        guard bounds.minX >= 0, bounds.maxX <= size.width,
-              !occupied.contains(where: { $0.intersects(padded) }) else { return }
-        occupied.append(padded)
-        var layer = canvas
-        layer.opacity = alpha
-        layer.draw(symbol, at: CGPoint(x: point.x, y: point.y + font * 0.3), anchor: .top)
+        let w = symbol.size.width, h = symbol.size.height
+        let dy = font * 0.32
+        let dx = font * 0.42
+        let candidates: [(CGPoint, UnitPoint, CGRect)] = [
+            (CGPoint(x: point.x, y: point.y + dy), .top, CGRect(x: point.x - w / 2, y: point.y + dy, width: w, height: h)),
+            (CGPoint(x: point.x, y: point.y - dy), .bottom, CGRect(x: point.x - w / 2, y: point.y - dy - h, width: w, height: h)),
+            (CGPoint(x: point.x + dx, y: point.y + dy * 0.7), .topLeading, CGRect(x: point.x + dx, y: point.y + dy * 0.7, width: w, height: h)),
+            (CGPoint(x: point.x - dx, y: point.y + dy * 0.7), .topTrailing, CGRect(x: point.x - dx - w, y: point.y + dy * 0.7, width: w, height: h)),
+            (CGPoint(x: point.x + dx, y: point.y - dy * 0.7), .bottomLeading, CGRect(x: point.x + dx, y: point.y - dy * 0.7 - h, width: w, height: h)),
+            (CGPoint(x: point.x - dx, y: point.y - dy * 0.7), .bottomTrailing, CGRect(x: point.x - dx - w, y: point.y - dy * 0.7 - h, width: w, height: h))
+        ]
+        for (anchorPoint, anchor, bounds) in candidates {
+            let padded = bounds.insetBy(dx: -font * 0.14, dy: -font * 0.10)
+            guard bounds.minX >= 0, bounds.maxX <= size.width,
+                  bounds.minY >= 0, bounds.maxY <= size.height,
+                  !occupied.contains(where: { $0.intersects(padded) }) else { continue }
+            occupied.append(padded)
+            var layer = canvas
+            layer.opacity = alpha
+            layer.draw(symbol, at: anchorPoint, anchor: anchor)
+            return
+        }
     }
 
-    /// A luminous focus with a quiet halo; the lyric remains the dominant element.
+    private func wordBounds(_ tag: Int, at star: CGPoint, canvas: GraphicsContext) -> CGRect? {
+        guard let symbol = canvas.resolveSymbol(id: tag) else { return nil }
+        let half = symbol.size.width / 2 + font * 0.2
+        let center = CGPoint(
+            x: min(max(star.x, half), size.width - half),
+            y: min(max(star.y + font * 0.75, symbol.size.height / 2), size.height - symbol.size.height / 2)
+        )
+        return CGRect(x: center.x - symbol.size.width / 2, y: center.y - symbol.size.height / 2,
+                      width: symbol.size.width, height: symbol.size.height)
+    }
+
+    /// A crisp circular reticle with a 4-point star and fine flare rays on the active word.
     private func reticle(at point: CGPoint, appear: Double, canvas: inout GraphicsContext) {
-        let radius = font * (0.32 + 0.12 * ease(appear))
-        canvas.fill(Path(ellipseIn: CGRect(x: point.x - radius * 3, y: point.y - radius * 3,
-                                          width: radius * 6, height: radius * 6)),
-                    with: .radialGradient(Gradient(colors: [light.opacity(0.48 * appear), .clear]),
-                                          center: point, startRadius: 0, endRadius: radius * 3))
+        let radius = font * (0.36 + 0.10 * ease(appear))
+        canvas.fill(Path(ellipseIn: CGRect(x: point.x - radius * 3.2, y: point.y - radius * 3.2,
+                                          width: radius * 6.4, height: radius * 6.4)),
+                    with: .radialGradient(Gradient(colors: [light.opacity(0.55 * appear), .clear]),
+                                          center: point, startRadius: 0, endRadius: radius * 3.2))
+
+        // Persistent thin circular ring around the active star.
+        let ringRadius = font * 0.62
+        let ringRect = CGRect(x: point.x - ringRadius, y: point.y - ringRadius,
+                              width: ringRadius * 2, height: ringRadius * 2)
+        canvas.stroke(Path(ellipseIn: ringRect),
+                      with: .color(light.opacity(0.75 * appear)),
+                      lineWidth: max(0.8, font * 0.032))
+
+        // Fine horizontal and vertical flare rays.
+        let ray = font * 1.25
+        var rays = Path()
+        rays.move(to: CGPoint(x: point.x - ray, y: point.y))
+        rays.addLine(to: CGPoint(x: point.x + ray, y: point.y))
+        rays.move(to: CGPoint(x: point.x, y: point.y - ray))
+        rays.addLine(to: CGPoint(x: point.x, y: point.y + ray))
+        canvas.stroke(rays, with: .color(light.opacity(0.45 * appear)), lineWidth: max(0.5, font * 0.018))
+
         var sparkle = canvas
         sparkle.translateBy(x: point.x, y: point.y)
-        sparkle.rotate(by: .radians(context.time * 0.12))
-        sparkle.fill(Self.sparklePath(radius: radius), with: .color(ink.opacity(appear)))
+        sparkle.fill(Self.fourPointStar(radius: radius, inner: radius * 0.22), with: .color(light.opacity(appear)))
+        sparkle.fill(Self.fourPointStar(radius: radius * 0.65, inner: radius * 0.16), with: .color(ink.opacity(appear)))
     }
 
-    private static func sparklePath(radius: CGFloat) -> Path {
+    private static func fourPointStar(radius: CGFloat, inner: CGFloat) -> Path {
         var path = Path()
-        let inner = radius * 0.18
         for i in 0..<8 {
             let angle = Double(i) * .pi / 4 - .pi / 2
             let r = i.isMultiple(of: 2) ? radius : inner
@@ -664,7 +731,7 @@ struct ConstellationRenderer {
         layer.opacity = opacity
         if soft > 0.3 { layer.addFilter(.blur(radius: soft)) }
         // The halo belongs to the word that has landed; one in motion is too quick to need it.
-        if tag == Self.bigWordTag, soft <= 0.3 { layer.addFilter(.shadow(color: light.opacity(0.5), radius: font * 0.3)) }
+        if tag == Self.bigWordTag, soft <= 0.3 { layer.addFilter(.shadow(color: light.opacity(0.75), radius: font * 0.32)) }
         layer.translateBy(x: center.x, y: center.y)
         layer.scaleBy(x: scale, y: scale)
         layer.draw(symbol, at: .zero, anchor: .center)
