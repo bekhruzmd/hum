@@ -128,6 +128,17 @@ final class DiaryStore {
         }
     }
 
+    /// Today's songs, each with how long it was heard in all, most heard first.
+    func todayPlays(now: Date = Date()) -> [SaverPlay] {
+        guard let container = modelContainer else { return [] }
+        let start = Calendar.current.startOfDay(for: now)
+        let descriptor = FetchDescriptor<Play>(predicate: #Predicate { $0.startedAt >= start })
+        guard let plays = try? ModelContext(container).fetch(descriptor) else { return [] }
+        var seconds: [String: Double] = [:]
+        for play in plays { seconds[play.title, default: 0] += play.secondsListened }
+        return seconds.map { SaverPlay(title: $0.key, seconds: $0.value) }.sorted { $0.seconds > $1.seconds }.prefix(24).map { $0 }
+    }
+
     /// Exports all plays to CSV data.
     func exportCSV() -> Data? {
         guard let container = modelContainer else { return nil }

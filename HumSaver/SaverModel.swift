@@ -33,7 +33,7 @@ final class SaverModel {
             effect: feed.effectKind,
             look: feed.cinematicLook,
             edgeGlow: feed.edgeGlowIntensity,
-            glowAppearance: feed.glowAppearance ?? .default,
+            glowAppearance: Self.glow(feed),
             showsPlayerBar: feed.playerBar ?? true,
             playerBottomInset: feed.playerBottomInset ?? 0.18,
             glassAppearance: feed.glassAppearance ?? .default,
@@ -44,6 +44,13 @@ final class SaverModel {
             playbackPosition: { feed.playbackPosition(at: $0) },
             lyricTime: { feed.lyricTime(at: $0) }
         )
+    }
+
+    /// Once Blonde has been played through, the light takes its colours.
+    private static func glow(_ feed: ScreensaverFeed) -> GlowAppearance {
+        var glow = feed.glowAppearance ?? .default
+        if feed.blondeUnlocked == true, feed.songMoments != false { glow.colorMode = .blonde }
+        return glow
     }
 
     /// Actions that the screensaver's MusicBar can trigger. Each writes a command file

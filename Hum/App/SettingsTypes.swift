@@ -79,6 +79,27 @@ enum IdleStyle: String, CaseIterable, Identifiable {
 }
 
 
+/// What the screensaver shows for songs without a scene of their own.
+enum SaverScene: String, CaseIterable, Identifiable, Codable, Sendable {
+    case lyrics
+    case recordRoom
+    case diaryNight
+    case lyricsInTheDark
+    case staircase
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .lyrics: return "Lyrics and cover"
+        case .recordRoom: return "The record room"
+        case .diaryNight: return "Today's records"
+        case .lyricsInTheDark: return "Lyrics in the dark"
+        case .staircase: return "The staircase"
+        }
+    }
+}
+
 enum CinematicLook: String, CaseIterable, Identifiable {
     case album
     case monochrome

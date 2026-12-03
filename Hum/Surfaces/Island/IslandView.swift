@@ -627,12 +627,6 @@ private struct IslandPlayerPage: View {
             }
 
             IslandProgress(state: state, animate: environment.renderGate.canAnimate) { nowPlaying.seek(to: $0) }
-                .overlay(alignment: .top) {
-                    if environment.settings.songMoments, FrankOcean.isNikes(state.track) {
-                        NikesProgressStripes(animate: state.isPlaying && environment.renderGate.canAnimate)
-                            .padding(.top, 2)
-                    }
-                }
                 .padding(.top, 12)
                 .modifier(GlassLegibility())
 

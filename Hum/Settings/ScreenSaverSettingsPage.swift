@@ -85,6 +85,7 @@ struct ScreensaverSection: View {
             }
             if installed {
                 Toggle("Show the current song", isOn: $settings.screensaverFeed)
+                MenuRow("Scene", selection: $settings.saverScene, options: SaverScene.allCases.map { ($0, $0.title) })
                 HStack {
                     Text("Choose it in System Settings")
                     Spacer()

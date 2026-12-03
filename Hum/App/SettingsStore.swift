@@ -130,6 +130,7 @@ final class SettingsStore {
         }
     }
     var cinematicLook: CinematicLook { didSet { defaults.set(cinematicLook.rawValue, forKey: "cinematicLook") } }
+    var saverScene: SaverScene { didSet { defaults.set(saverScene.rawValue, forKey: "saverScene") } }
     var cinematicEffect: LyricEffectKind { didSet { defaults.set(cinematicEffect.rawValue, forKey: "cinematicEffect") } }
     /// Show the glass music player on the idle scene (interactive) and screensaver (display only).
     var idlePlayerBar: Bool { didSet { defaults.set(idlePlayerBar, forKey: "idlePlayerBar") } }
@@ -236,6 +237,7 @@ final class SettingsStore {
         displayEdgeProfiles = defaults.data(forKey: "displayEdgeProfiles")
             .flatMap { try? JSONDecoder().decode([String: DisplayEdgeProfile].self, from: $0) } ?? [:]
         cinematicLook = CinematicLook(rawValue: defaults.string(forKey: "cinematicLook") ?? "") ?? .album
+        saverScene = SaverScene(rawValue: defaults.string(forKey: "saverScene") ?? "") ?? .lyrics
         cinematicEffect = LyricEffectKind(rawValue: defaults.string(forKey: "cinematicEffect") ?? "") ?? .constellation
         screensaverFeed = defaults.bool(forKey: "screensaverFeed")
         idleMinutes = defaults.integer(forKey: "idleMinutes")

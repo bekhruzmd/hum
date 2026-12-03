@@ -90,7 +90,7 @@ enum FrankOcean {
         case bSide
     }
 
-    static let nightsSwitchTime: TimeInterval = 210.0
+    static let nightsSwitchTime = SongArt.nightsSwitchTime
     static let nightsBlackoutDuration: TimeInterval = 1.4
 
     static func nightsPhase(for track: Track, at position: TimeInterval) -> NightsPhase? {
@@ -104,8 +104,8 @@ enum FrankOcean {
     static let nightsBSideColor = RGB(r: 0.16, g: 0.34, b: 0.96)
 
     /// The unlocked Blonde light color (his green hair fading into warm skin tones).
-    static let blondeHairGreen = RGB(r: 0.23, g: 0.65, b: 0.38)
-    static let blondeSkinTone = RGB(r: 0.89, g: 0.72, b: 0.59)
+    static let blondeHairGreen = SongArt.blondeHairGreen
+    static let blondeSkinTone = SongArt.blondeSkinTone
 }
 
 /// Persists Frank Ocean Easter egg progress (Staircase, Blonde unlock, Vault, and manual unreleased marks).

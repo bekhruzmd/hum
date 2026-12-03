@@ -72,6 +72,12 @@ private struct SaverRoot: View {
     let model: SaverModel
 
     var body: some View {
-        CinematicScene(data: model.sceneData, animate: model.isRunning, playerActions: nil)
+        if let feed = model.feed, feed.sharingEnabled != false, feed.track != nil {
+            SaverStage(feed: feed, artwork: model.artwork, animate: model.isRunning) {
+                CinematicScene(data: model.sceneData, animate: model.isRunning, playerActions: nil)
+            }
+        } else {
+            CinematicScene(data: model.sceneData, animate: model.isRunning, playerActions: nil)
+        }
     }
 }

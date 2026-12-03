@@ -80,8 +80,24 @@ final class ScreensaverFeedWriter {
             playerBottomInset: environment.settings.playerBottomInset,
             glassAppearance: environment.settings.glassAppearance,
             material: environment.settings.surfaceMaterial,
+            songMoments: environment.settings.songMoments,
+            unreleased: state.map { environment.frankOcean.isUnreleased($0.track) },
+            blondeUnlocked: environment.frankOcean.blondeUnlocked,
+            staircaseSteps: environment.frankOcean.staircaseSteps,
+            todayPlays: todayPlays(),
+            saverScene: environment.settings.saverScene.rawValue,
             artworkFile: nowPlaying.artworkImage == nil ? nil : nowPlaying.artworkData.map(Self.artworkFileName)
         )
+    }
+
+    @ObservationIgnored private var today: (at: Date, plays: [SaverPlay])?
+
+    /// Today's songs and how long each was heard, looked up at most once a minute.
+    private func todayPlays() -> [SaverPlay] {
+        if let today, Date().timeIntervalSince(today.at) < 60 { return today.plays }
+        let plays = environment.diary.todayPlays()
+        today = (Date(), plays)
+        return plays
     }
 
     /// Coalesces bursts of changes into one write.

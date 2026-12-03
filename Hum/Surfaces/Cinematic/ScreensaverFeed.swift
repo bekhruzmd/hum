@@ -7,6 +7,12 @@ import Foundation
 /// Spotify or Music what's playing. Hum writes this JSON (plus the cover) to the user's
 /// Application Support folder. The host has read-only access to that location; its own
 /// container is deliberately not used for communication.
+/// A song played today, for the screensaver's records.
+struct SaverPlay: Codable, Equatable, Sendable {
+    var title: String
+    var seconds: Double
+}
+
 struct ScreensaverFeed: Codable, Equatable, Sendable {
     static let folderName = "Hum"
     static let fileName = "nowplaying.json"
@@ -58,6 +64,15 @@ struct ScreensaverFeed: Codable, Equatable, Sendable {
     var material: SurfaceMaterial?
     var edgeGlowIntensity: Double { CinematicGlow.clamped(edgeGlow ?? 1) }
     var cinematicLook: CinematicLook { CinematicLook(rawValue: look ?? "") ?? .album }
+
+    /// Song scenes, and what only the app knows about the song. All optional so older feeds decode.
+    var songMoments: Bool?
+    var unreleased: Bool?
+    var blondeUnlocked: Bool?
+    var staircaseSteps: Int?
+    var todayPlays: [SaverPlay]?
+    var saverScene: String?
+    var scene: SaverScene { SaverScene(rawValue: saverScene ?? "") ?? .lyrics }
 
     /// File name of the cover next to the JSON, if any.
     var artworkFile: String?
