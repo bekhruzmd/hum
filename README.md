@@ -23,6 +23,12 @@ Play something in Spotify or Apple Music and Hum brings it to the rest of your M
 
 ---
 
+## 🎬 Tutorial
+
+[Watch the Hum tutorial](assets/brag.mp4)
+
+---
+
 ## 📦 Install
 
 You need a Mac with **macOS 14 or later** and Spotify or Apple Music. Liquid Glass needs macOS 26. It is made for Apple silicon; Intel Macs are included from 0.2.2, but not tested yet.
