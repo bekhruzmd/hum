@@ -8,3 +8,13 @@ DerivedData/
 xcuserdata/
 Hum.xcodeproj/project.xcworkspace/xcuserdata/
 *.profraw
+
+# Personal notes and tooling, never part of the app
+HANDOFF*.md
+/replica/
+/docs/
+.claude/
+.agents/
+CLAUDE.md
+AGENTS.md
+*.xcuserstate

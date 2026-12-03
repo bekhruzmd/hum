@@ -24,7 +24,7 @@ enum ProviderOutcome: Equatable, Sendable {
 /// best answer wins. A song missing from one is often in the other (NetEase covers many
 /// Russian and Asian releases), and NetEase often has word-by-word timing.
 struct LyricsService: Sendable {
-    static let userAgent = "Hum/0.1 (https://github.com/yourname/hum)"
+    static let userAgent = "Hum (https://github.com/bekhruzmd/hum)"
     private static let base = "https://lrclib.net/api"
     /// Once LRCLIB has synced lyrics, how much longer to wait for NetEase's word timing.
     static let wordTimingGrace: Duration = .seconds(2)
