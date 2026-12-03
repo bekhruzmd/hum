@@ -25,7 +25,7 @@ Play something in Spotify or Apple Music and Hum brings it to the rest of your M
 
 ## 🎬 Tutorial
 
-https://github.com/user-attachments/assets/d3b75704-33d9-499f-8480-771e29094f22
+https://github.com/user-attachments/assets/937f1424-77c8-4acd-9983-7afc014ac308
 
 ---
 
