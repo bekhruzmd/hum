@@ -385,7 +385,7 @@ final class LockScreenSafetyTests: XCTestCase {
         for size in sizes {
             let layout = LockScreenLayout(size: size)
             let bounds = LockScreenController.part(of: size, fills: false)
-            let card = CGRect(x: layout.cardCenter.x - 184, y: layout.cardCenter.y - 79, width: 368, height: 158)
+            let card = CGRect(x: layout.cardCenter.x - LockScreenLayout.card.width / 2, y: layout.cardCenter.y - LockScreenLayout.card.height / 2, width: LockScreenLayout.card.width, height: LockScreenLayout.card.height)
             let record = CGRect(x: layout.recordCenter.x - layout.record / 2, y: layout.recordCenter.y - layout.record / 2, width: layout.record, height: layout.record)
             XCTAssertTrue(bounds.contains(card) && bounds.contains(record), "\(size)")
             XCTAssertFalse(card.intersects(record))

@@ -75,6 +75,8 @@ struct OutputMenuButton: View {
 /// Compact glass player, shared with the saver so artwork, timing and typography stay identical.
 struct MusicBar: View {
     static let width: CGFloat = 320
+    /// Narrower over the screensaver and idle scene, where it sits alone in the middle of the screen.
+    static let sceneWidth: CGFloat = 270
     static let cardHeight: CGFloat = 146
     static let expandedHeight: CGFloat = 466
     static let motion = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.28)
@@ -83,6 +85,7 @@ struct MusicBar: View {
     let animate: Bool
     @Binding var isArtworkExpanded: Bool
     var actions: MusicBarActions? = nil
+    var barWidth: CGFloat = MusicBar.width
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Namespace private var artworkSpace
@@ -95,7 +98,7 @@ struct MusicBar: View {
     var body: some View {
         VStack(spacing: 14) {
             if isArtworkExpanded {
-                artworkButton(size: 306, expanded: true)
+                artworkButton(size: barWidth - 14, expanded: true)
                     .shadow(color: .black.opacity(0.4), radius: 16, y: 8)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
             }
@@ -183,7 +186,7 @@ struct MusicBar: View {
                 }
             }
             .padding(.horizontal, 14)
-            .frame(width: Self.width, height: Self.cardHeight)
+            .frame(width: barWidth, height: Self.cardHeight)
             .humSurface(material: data.surfaceMaterial,
                         shape: RoundedRectangle(cornerRadius: min(38, max(12, data.glassAppearance.cornerRadius)), style: .continuous),
                         interactive: actions != nil, appearance: data.glassAppearance)
@@ -204,7 +207,7 @@ struct MusicBar: View {
                 withAnimation(.easeOut(duration: 0.16)) { isHovered = actions != nil && hovering }
             }
         }
-        .frame(width: Self.width)
+        .frame(width: barWidth)
         .foregroundStyle(.primary)
         .environment(\.colorScheme, .dark)
         .allowsHitTesting(actions != nil)

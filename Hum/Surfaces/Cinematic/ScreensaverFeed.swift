@@ -59,6 +59,8 @@ struct ScreensaverFeed: Codable, Equatable, Sendable {
     /// Optional so older feeds still decode.
     var glowAppearance: GlowAppearance?
     var playerBar: Bool?
+    /// Hum shows its own player on the lock screen, so the screensaver leaves its bar out.
+    var lockScreenPlayer: Bool?
     var playerBottomInset: Double?
     var glassAppearance: GlassAppearance?
     var material: SurfaceMaterial?

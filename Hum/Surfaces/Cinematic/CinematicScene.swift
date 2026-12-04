@@ -113,10 +113,10 @@ struct CinematicScene: View {
                 if data.track != nil && data.showsPlayerBar {
                     let scale = min(1, max(0.25, unit / 720))
                     MusicBar(data: data, animate: animate, isArtworkExpanded: $isArtworkExpanded,
-                             actions: playerActions)
+                             actions: playerActions, barWidth: MusicBar.sceneWidth)
                         .environment(\.ownsGlassBackdrop, true)
                         .scaleEffect(scale, anchor: .bottom)
-                        .frame(width: MusicBar.width * scale)
+                        .frame(width: MusicBar.sceneWidth * scale)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                         .padding(.bottom, size.height * playerBottomInset)
                         .opacity(playerBarVisible ? 1 : 0)
@@ -189,7 +189,7 @@ struct CinematicScene: View {
     /// Where the music bar's card sits, in scene coordinates.
     private func glassRect(size: CGSize, unit: CGFloat) -> SIMD4<Float> {
         let scale = barScale(unit)
-        let width = MusicBar.width * scale, height = MusicBar.cardHeight * scale
+        let width = MusicBar.sceneWidth * scale, height = MusicBar.cardHeight * scale
         let bottom = size.height * (1 - playerBottomInset)
         return SIMD4(Float((size.width - width) / 2), Float(bottom - height), Float(width), Float(height))
     }

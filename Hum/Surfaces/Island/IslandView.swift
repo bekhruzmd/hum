@@ -274,27 +274,23 @@ struct IslandView: View {
     }
 }
 
-/// Regular Liquid Glass on the open island, the same recipe as the music bar: bright,
-/// see-through, with real refraction of the desktop. The closed island gets no glass (an
-/// identity glass keeps the view structure stable), so it stays flat black with no rim and
-/// blends into the notch.
+/// Clear glass on the open island, the same as the lock-screen player: what's behind shows
+/// through untouched, with only a faint sheen and a fine bright edge. No tint, and no colour taken
+/// from the desktop (system glass picks up both). The closed island stays flat black and blends
+/// into the notch.
 private struct IslandGlass: ViewModifier {
     let enabled: Bool
     let open: Bool
     let notchHeight: CGFloat
     let shape: AnyShape
     let appearance: GlassAppearance
-    @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
-        if enabled, #available(macOS 26, *) {
-            let strength = min(1, max(0, appearance.tintStrength))
-            let glass = (appearance.clear && contrast != .increased ? Glass.clear : Glass.regular)
-                .tint(strength > 0 ? appearance.tint.color.opacity(strength) : nil)
-            content.glassEffect(open ? glass : .identity, in: shape)
+        if enabled {
+            content
                 .overlay(alignment: .top) {
                     if open && notchHeight > 0 {
-                        // Cover the system's reflective top rim where glass meets the camera housing.
+                        // Black where the glass meets the camera housing, so the notch disappears.
                         LinearGradient(stops: [
                             .init(color: .black, location: 0),
                             .init(color: .black, location: notchHeight / (notchHeight + 12)),
@@ -306,7 +302,23 @@ private struct IslandGlass: ViewModifier {
                         .allowsHitTesting(false)
                     }
                 }
-                .background(shape.fill(.black.opacity(open ? appearance.backdropOpacity : 0)))
+                .overlay {
+                    if open {
+                        shape.stroke(LinearGradient(colors: [.white.opacity(0.12), .white.opacity(0.08), .white.opacity(0.4)],
+                                                    startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .background {
+                    if open {
+                        ZStack {
+                            shape.fill(.white.opacity(0.05))
+                            shape.fill(LinearGradient(colors: [.white.opacity(0.1), .clear], startPoint: .top, endPoint: .center))
+                            // Just enough shade behind the controls for white to read on a bright desktop.
+                            shape.fill(.black.opacity(appearance.backdropOpacity))
+                        }
+                    }
+                }
         } else {
             content
         }

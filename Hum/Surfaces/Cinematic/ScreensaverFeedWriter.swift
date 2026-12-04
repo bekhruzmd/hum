@@ -77,6 +77,7 @@ final class ScreensaverFeedWriter {
             displayEdgeProfiles: environment.settings.displayEdgeProfiles,
             glowAppearance: environment.settings.glowAppearance,
             playerBar: environment.settings.idlePlayerBar,
+            lockScreenPlayer: environment.settings.lockScreenPlayer,
             playerBottomInset: environment.settings.playerBottomInset,
             glassAppearance: environment.settings.glassAppearance,
             material: environment.settings.surfaceMaterial,

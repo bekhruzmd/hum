@@ -34,7 +34,8 @@ final class SaverModel {
             look: feed.cinematicLook,
             edgeGlow: feed.edgeGlowIntensity,
             glowAppearance: Self.glow(feed),
-            showsPlayerBar: feed.playerBar ?? true,
+            // Hum's lock-screen player sits over the screensaver; two players would stack.
+            showsPlayerBar: (feed.playerBar ?? true) && feed.lockScreenPlayer != true,
             playerBottomInset: feed.playerBottomInset ?? 0.18,
             glassAppearance: feed.glassAppearance ?? .default,
             surfaceMaterial: feed.material ?? .frosted,
