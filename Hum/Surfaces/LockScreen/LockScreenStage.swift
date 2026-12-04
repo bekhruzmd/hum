@@ -29,9 +29,11 @@ struct LockScreenLayout: Equatable {
     /// The share of the screen, from the bottom, kept for signing in.
     static let clearBottom = 0.26
 
-    static let card = CGSize(width: 340, height: 134)
+    static let card = CGSize(width: 320, height: 162)
     static let smallCard = CGSize(width: 300, height: 116)
-    static let smallCover: CGFloat = 52
+    static let smallCover: CGFloat = 56
+    /// The cover's corner in the card.
+    static let coverInset = CGPoint(x: 16, y: 19)
     static let thumbnail: CGFloat = 54
 
     private var unit: CGFloat { min(size.height, size.width * 0.7) }
@@ -45,7 +47,8 @@ struct LockScreenLayout: Equatable {
     }
     var recordCenter: CGPoint { CGPoint(x: size.width / 2, y: cardCenter.y - Self.card.height / 2 - 38 - record / 2) }
     var coverInCard: CGPoint {
-        CGPoint(x: cardCenter.x - Self.card.width / 2 + 16 + Self.smallCover / 2, y: cardCenter.y - Self.card.height / 2 + 12 + Self.smallCover / 2)
+        CGPoint(x: cardCenter.x - Self.card.width / 2 + Self.coverInset.x + Self.smallCover / 2,
+                y: cardCenter.y - Self.card.height / 2 + Self.coverInset.y + Self.smallCover / 2)
     }
     var bigCoverCenter: CGPoint { CGPoint(x: size.width / 2, y: size.height * 0.425) }
     var smallCardCenter: CGPoint { CGPoint(x: size.width / 2, y: bigCoverCenter.y + bigCover / 2 + 42 + Self.smallCard.height / 2) }
@@ -161,7 +164,7 @@ struct LockScreenPlayerView: View {
         } label: {
             LockArtwork(image: data.artwork)
                 .frame(width: place.size, height: place.size)
-                .clipShape(RoundedRectangle(cornerRadius: stage == .cover ? 16 : 12, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: stage == .cover ? 16 : 8, style: .continuous))
                 .shadow(color: .black.opacity(stage == .cover ? 0.4 : 0.3), radius: stage == .cover ? 28 : 8, y: stage == .cover ? 14 : 3)
                 .contentShape(Rectangle())
         }
@@ -244,19 +247,25 @@ private struct LockVinyl: View {
     }
 }
 
-/// Clear glass: what's behind shows through untouched, with a faint sheen across the top and a
-/// fine bright edge, brightest where the light would catch it.
+/// Clear glass, like a thick pane: what's behind shows through, lightly brightened, with a soft
+/// band of light just inside the rim where a real pane would bend it, and a fine bright edge
+/// that catches the light at the top left and bottom right.
 private struct ClearGlass: View {
     let cornerRadius: CGFloat
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        shape.fill(.white.opacity(0.05))
-            .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.14), .white.opacity(0.02), .clear],
-                                               startPoint: .top, endPoint: .center)))
-            .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.6), .white.opacity(0.12), .white.opacity(0.08), .white.opacity(0.32)],
+        shape.fill(.white.opacity(0.07))
+            .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.1), .clear, .white.opacity(0.04)],
+                                               startPoint: .top, endPoint: .bottom)))
+            // The bend at the rim: a blurred band, kept inside the pane.
+            .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.32), .white.opacity(0.1), .white.opacity(0.24)],
+                                                       startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 7)
+                .blur(radius: 5)
+                .clipShape(shape))
+            .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.75), .white.opacity(0.18), .white.opacity(0.12), .white.opacity(0.55)],
                                                        startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
-            .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
+            .shadow(color: .black.opacity(0.12), radius: 22, y: 10)
     }
 }
 
@@ -268,28 +277,65 @@ private struct LockCard: View {
 
     var body: some View {
         let size = compact ? LockScreenLayout.smallCard : LockScreenLayout.card
+        Group {
+            if compact { stacked } else { player }
+        }
+        .frame(width: size.width, height: size.height)
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.35), radius: 5, y: 1)
+        // The lock screen sits in its own space, so system glass can't see the album behind it and
+        // turns into a frosted, tinted slab. This glass is drawn instead: clear, with only a sheen and an edge.
+        .background { ClearGlass(cornerRadius: compact ? 26 : 18) }
+    }
+
+    /// The player, each part at a fixed place: the cover flies in and out of the space on the left.
+    private var player: some View {
+        let card = LockScreenLayout.card
+        let coverEnd = LockScreenLayout.coverInset.x + LockScreenLayout.smallCover
+        return ZStack(alignment: .topLeading) {
+            title(.leading)
+                .padding(.leading, coverEnd + 12)
+                .padding(.trailing, 44)
+                .frame(width: card.width, height: LockScreenLayout.smallCover)
+                .offset(y: LockScreenLayout.coverInset.y)
+            PlaybackBars(isPlaying: data.isPlaying, color: .white.opacity(0.7), barWidth: 2.5, height: 12)
+                .position(x: card.width - 28, y: 34)
+            MusicBarProgress(identity: data.track?.title ?? "", duration: data.track?.duration ?? 0, isPlaying: data.isPlaying, animate: true,
+                             position: data.playbackPosition, onSeek: actions.seek, textSize: 11,
+                             labelWidths: (28, 34), gap: 6, thickness: 3.5)
+                .padding(.horizontal, 16)
+                .frame(width: card.width)
+                .position(x: card.width / 2, y: 93.5)
+            HStack(spacing: 33.5) {
+                button("backward.fill", "Previous track", 17, actions.previous)
+                button(data.isPlaying ? "pause.fill" : "play.fill", data.isPlaying ? "Pause" : "Play", 19, actions.playPause)
+                button("forward.fill", "Next track", 17, actions.next)
+            }
+            .position(x: card.width / 2, y: 126)
+            OutputMenuButton(actions: actions, currentSymbol: data.outputSymbol, size: 14).opacity(0.8)
+                .position(x: card.width - 29, y: 127)
+        }
+        .frame(width: card.width, height: card.height, alignment: .topLeading)
+    }
+
+    /// Under the big cover: the title over the progress and the buttons.
+    private var stacked: some View {
         VStack(spacing: 0) {
-            if compact {
-                title(.center).overlay(alignment: .trailing) {
-                    PlaybackBars(isPlaying: data.isPlaying, color: .white.opacity(0.9), barWidth: 2.5, height: 14)
-                }
-            } else {
-                // The cover flies in and out of the space on the left.
-                title(.leading).padding(.leading, LockScreenLayout.smallCover + 12)
-                    .frame(height: LockScreenLayout.smallCover)
+            title(.center).overlay(alignment: .trailing) {
+                PlaybackBars(isPlaying: data.isPlaying, color: .white.opacity(0.9), barWidth: 2.5, height: 14)
             }
             Spacer(minLength: 2)
             MusicBarProgress(identity: data.track?.title ?? "", duration: data.track?.duration ?? 0, isPlaying: data.isPlaying, animate: true,
                              position: data.playbackPosition, onSeek: actions.seek, textSize: 11)
             Spacer(minLength: 2)
             ZStack {
-                HStack(spacing: compact ? 26 : 30) {
+                HStack(spacing: 26) {
                     button("backward.fill", "Previous track", 14, actions.previous)
                     button(data.isPlaying ? "pause.fill" : "play.fill", data.isPlaying ? "Pause" : "Play", 18, actions.playPause)
                     button("forward.fill", "Next track", 14, actions.next)
                 }
                 HStack {
-                    if compact, let shuffling = data.isShuffling {
+                    if let shuffling = data.isShuffling {
                         button("shuffle", shuffling ? "Turn shuffle off" : "Turn shuffle on", 12, actions.shuffle)
                             .opacity(shuffling ? 1 : 0.55)
                     }
@@ -302,18 +348,12 @@ private struct LockCard: View {
         .padding(.horizontal, 16)
         .padding(.top, 12)
         .padding(.bottom, 7)
-        .frame(width: size.width, height: size.height)
-        .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.35), radius: 5, y: 1)
-        // The lock screen sits in its own space, so system glass can't see the album behind it and
-        // turns into a frosted, tinted slab. This glass is drawn instead: clear, with only a sheen and an edge.
-        .background { ClearGlass(cornerRadius: compact ? 26 : 30) }
     }
 
     private func title(_ alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: 2) {
             Text(data.track?.title ?? "").font(.system(size: compact ? 13 : 15, weight: .semibold))
-            Text(data.track?.artist ?? "").font(.system(size: compact ? 12 : 13)).foregroundStyle(.white.opacity(0.78))
+            Text(data.track?.artist ?? "").font(.system(size: compact ? 12 : 14)).foregroundStyle(.white.opacity(0.78))
         }
         .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: alignment == .leading ? .leading : .center)

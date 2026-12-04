@@ -325,6 +325,10 @@ struct MusicBarProgress: View {
     let position: (Date) -> TimeInterval
     let onSeek: ((TimeInterval) -> Void)?
     var textSize: CGFloat = 9
+    /// The widths of the two times, when a layout wants them exact.
+    var labelWidths: (leading: CGFloat, trailing: CGFloat)?
+    var gap: CGFloat = 7
+    var thickness: CGFloat = 3
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dragFraction: Double?
     @State private var dragTrack: String?
@@ -335,14 +339,14 @@ struct MusicBarProgress: View {
             let total = duration.isFinite ? max(0, duration) : 0
             let elapsed = min(total, max(0, position(timeline.date)))
             let fraction = dragFraction ?? (total > 0 ? elapsed / total : 0)
-            HStack(spacing: 7) {
-                Text(Self.format(fraction * total)).frame(width: 29 * textSize / 9, alignment: .leading)
+            HStack(spacing: gap) {
+                Text(Self.format(fraction * total)).frame(width: labelWidths?.leading ?? 29 * textSize / 9, alignment: .leading)
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
                         Capsule().fill(.quaternary)
                         Capsule().fill(.primary).frame(width: proxy.size.width * fraction)
                     }
-                    .frame(height: dragFraction != nil || isHovered ? 5 : 3)
+                    .frame(height: dragFraction != nil || isHovered ? thickness + 2 : thickness)
                     .frame(maxHeight: .infinity)
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 0)
@@ -361,7 +365,7 @@ struct MusicBarProgress: View {
                     .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 1), value: isHovered)
                     .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 1), value: dragFraction != nil)
                 }
-                Text("−" + Self.format((1 - fraction) * total)).frame(width: 35 * textSize / 9, alignment: .trailing)
+                Text("−" + Self.format((1 - fraction) * total)).frame(width: labelWidths?.trailing ?? 35 * textSize / 9, alignment: .trailing)
             }
             .font(.system(size: textSize, weight: .medium).monospacedDigit())
             .foregroundStyle(.primary.opacity(textSize > 9 ? 0.85 : 0.55))
